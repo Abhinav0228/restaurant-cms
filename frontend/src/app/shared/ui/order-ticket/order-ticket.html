@@ -1,0 +1,38 @@
+<article class="ticket" [class.attn]="needsAction()" [class.done]="!isActive()" [attr.aria-label]="'Order ' + order().number">
+  <header>
+    <div class="id">
+      <strong class="num">#{{ order().number }}</strong>
+      <span class="where">{{ where() }}</span>
+    </div>
+    <span class="chip" [class.chip-attn]="needsAction()" [class.chip-solid]="order().status === 'Preparing'">
+      @if (order().isDelayed && isActive()) { <app-icon name="clock" [size]="14" /> Late, {{ label().toLowerCase() }} } @else { {{ label() }} }
+    </span>
+  </header>
+  <ul>
+    @for (i of order().items; track i.id) {
+      <li>
+        <span class="q num">{{ i.quantity }}×</span>
+        <span class="n">
+          {{ i.name }}
+          @if (i.modifiers.length) { <small>{{ modNames(i.modifiers) }}</small> }
+          @if (i.notes) { <small class="note">“{{ i.notes }}”</small> }
+        </span>
+        @if (showPrices()) { <span class="p num">{{ i.lineTotal | money: currency() }}</span> }
+      </li>
+    }
+  </ul>
+  @if (order().notes) { <p class="order-note">{{ order().notes }}</p> }
+  @if (order().cancelReason) { <p class="order-note">Cancelled: {{ order().cancelReason }}</p> }
+  <footer>
+    <span class="muted num"><app-icon name="clock" [size]="14" /> {{ order().placedAt | elapsed: now() }}</span>
+    @if (showPrices()) { <strong class="num">{{ order().total | money: currency() }}</strong> }
+  </footer>
+  @if (actions() && isActive()) {
+    <div class="actions">
+      @if (step(); as s) {
+        <button class="btn btn-sm" [class.btn-primary]="needsAction()" [class.btn-ink]="!needsAction()" (click)="advance.emit(s.status)">{{ s.label }}</button>
+      }
+      <button class="btn btn-quiet btn-sm" (click)="cancelOrder.emit()">Cancel</button>
+    </div>
+  }
+</article>

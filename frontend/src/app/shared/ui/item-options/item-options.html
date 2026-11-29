@@ -1,0 +1,43 @@
+<div class="scrim" (click)="cancel.emit()"></div>
+<section class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="item().name">
+  <header>
+    <div style="flex:1">
+      <h3>{{ item().name }}</h3>
+      @if (item().description) { <p class="muted">{{ item().description }}</p> }
+    </div>
+    <button class="icon-btn" (click)="cancel.emit()" aria-label="Close"><app-icon name="close" /></button>
+  </header>
+  <div class="sheet-body">
+    @for (g of item().modifierGroups; track g.id) {
+      <fieldset>
+        <legend>
+          {{ g.name }}
+          <span class="muted">{{ rule(g) }}</span>
+        </legend>
+        @for (o of g.options; track o.id) {
+          <label class="opt">
+            <input [type]="g.maxSelect === 1 ? 'radio' : 'checkbox'" [name]="g.id" [checked]="picked().includes(o.id)"
+              [disabled]="g.maxSelect > 1 && !picked().includes(o.id) && countIn(g) >= g.maxSelect"
+              (change)="toggle(g, o.id)" />
+            <span>{{ o.name }}</span>
+            <span class="num muted">{{ o.priceDelta ? '+' + (o.priceDelta | money: currency()) : '' }}</span>
+          </label>
+        }
+      </fieldset>
+    }
+    <label class="field">
+      <span>Note for the kitchen</span>
+      <input [ngModel]="notes()" (ngModelChange)="notes.set($event)" maxlength="200" placeholder="e.g. no onions" />
+    </label>
+  </div>
+  <footer>
+    <div class="qty">
+      <button class="icon-btn" (click)="qty.set(qty() - 1)" [disabled]="qty() <= 1" aria-label="Fewer"><app-icon name="minus" /></button>
+      <span class="num" aria-live="polite">{{ qty() }}</span>
+      <button class="icon-btn" (click)="qty.set(qty() + 1)" [disabled]="qty() >= 50" aria-label="More"><app-icon name="plus" /></button>
+    </div>
+    <button class="btn btn-primary btn-lg" style="flex:1" [disabled]="!valid()" (click)="confirm()">
+      Add {{ qty() }} for <span class="num">{{ total() | money: currency() }}</span>
+    </button>
+  </footer>
+</section>
