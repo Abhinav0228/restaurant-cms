@@ -1,0 +1,57 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Orders</h1>
+      <p>Every order from tables, QR codes and takeaway, live.</p>
+    </div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Order type">
+        <button [attr.aria-pressed]="type() === 'all'" (click)="type.set('all')">All</button>
+        <button [attr.aria-pressed]="type() === 'table'" (click)="type.set('table')">Tables</button>
+        <button [attr.aria-pressed]="type() === 'takeaway'" (click)="type.set('takeaway')">Takeaway</button>
+      </div>
+      @if (canTakeOrders()) {
+        <button class="btn btn-ink" (click)="takeaway.set(true)"><app-icon name="bag" [size]="18" />New takeaway</button>
+      }
+    </div>
+  </div>
+
+  <div class="board">
+    @for (col of columns; track col.key) {
+      <section class="col" [attr.aria-label]="col.title">
+        <h2>{{ col.title }} <span class="num muted">{{ byColumn()[col.key].length }}</span></h2>
+        <div class="stack">
+          @for (o of byColumn()[col.key]; track o.id) {
+            <app-order-ticket [order]="o" [currency]="settings.currency()" [now]="clock.now()"
+              (advance)="advance(o, $event)" (cancelOrder)="askCancel(o)" />
+          } @empty {
+            <p class="none">No orders here.</p>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</div>
+
+@if (takeaway()) {
+  <div class="scrim" (click)="takeaway.set(false)"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="New takeaway order">
+    <header><h2 style="flex:1">New takeaway</h2>
+      <button class="icon-btn" (click)="takeaway.set(false)" aria-label="Close"><app-icon name="close" /></button></header>
+    <div class="sheet-body">
+      <app-order-composer [tableId]="null" [currency]="settings.currency()" (placed)="placed($event)" (cancelled)="takeaway.set(false)" />
+    </div>
+  </section>
+}
+
+@if (cancelling(); as o) {
+  <div class="scrim" style="z-index:50" (click)="cancelling.set(null)"></div>
+  <div class="confirm panel" role="alertdialog" aria-modal="true" aria-labelledby="c-title">
+    <h3 id="c-title">Cancel order #{{ o.number }}?</h3>
+    <label class="field"><span>Reason</span><input [(ngModel)]="reason" maxlength="200" placeholder="e.g. out of stock" /></label>
+    <div class="row-end">
+      <button class="btn btn-quiet" (click)="cancelling.set(null)">Keep order</button>
+      <button class="btn btn-ink" [disabled]="!reason.trim()" (click)="cancel(o)">Cancel order</button>
+    </div>
+  </div>
+}

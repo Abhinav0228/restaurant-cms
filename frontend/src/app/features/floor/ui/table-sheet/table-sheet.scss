@@ -1,0 +1,12 @@
+.section-title { margin: 8px 0 12px; display: flex; gap: 8px; align-items: baseline; }
+.orders { display: grid; gap: 12px; margin-bottom: 16px; }
+.seat { display: grid; gap: 12px; margin-bottom: 20px; }
+.stepper { display: inline-flex; align-items: center; gap: 8px; width: fit-content; border: 1.5px solid var(--line); border-radius: 999px; padding: 2px; }
+.stepper span { min-width: 28px; text-align: center; font-size: var(--t-lg); font-weight: 700; }
+.bill, .receipt { display: grid; gap: 6px; padding: 16px; border-radius: 14px; background: var(--paper); border: 1.5px solid var(--line); }
+.receipt h3 { margin-bottom: 8px; }
+.row { display: flex; justify-content: space-between; gap: 12px; font-size: var(--t-sm); }
+.row.total { font-size: var(--t-lg); font-weight: 720; padding-top: 6px; border-top: 1.5px solid var(--ink); margin-top: 4px; }
+.confirm { position: fixed; z-index: 51; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px));
+  padding: 20px; display: grid; gap: 16px; background: var(--cream); }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }

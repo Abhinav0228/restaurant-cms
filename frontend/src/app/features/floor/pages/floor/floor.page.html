@@ -1,0 +1,66 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Floor</h1>
+      <p>
+        <span class="num">{{ counts().Occupied }}</span> of <span class="num">{{ tables().length }}</span> tables seated@if (attentionTotal() > 0) {, <strong class="attn-text">{{ attentionTotal() }} {{ attentionTotal() === 1 ? 'order needs' : 'orders need' }} you</strong> }
+      </p>
+    </div>
+    <div class="seg" role="group" aria-label="Area">
+      <button [attr.aria-pressed]="area() === null" (click)="area.set(null)">All areas</button>
+      @for (a of areas(); track a) {
+        <button [attr.aria-pressed]="area() === a" (click)="area.set(a)">{{ a }}</button>
+      }
+    </div>
+  </div>
+
+  <ul class="legend" aria-label="Legend">
+    <li><i class="free"></i>Free</li>
+    <li><i class="occ"></i>Seated</li>
+    <li><i class="res"></i>Reserved</li>
+    <li><i class="clean"></i>Needs clearing</li>
+    <li><i class="attn"></i>Order waiting on you</li>
+  </ul>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 320px"></div>
+  } @else if (tables().length === 0) {
+    <div class="empty">
+      <h3>No tables yet</h3>
+      <p>Add your tables in Settings, then they appear here as a floor plan.</p>
+    </div>
+  } @else {
+    @for (group of grouped(); track group.area) {
+      <section class="area" [attr.aria-label]="group.area">
+        <h2>{{ group.area }}</h2>
+        <div class="plan" [style.--cols]="group.cols">
+          @for (t of group.tables; track t.id) {
+            <button class="spot" [style.grid-column]="t.gridX + 1" [style.grid-row]="t.gridY + 1"
+              [class.has-attn]="attention().get(t.id)" (click)="open(t)"
+              [attr.aria-label]="t.label + ', ' + statusText(t.status) + (attention().get(t.id) ? ', ' + attention().get(t.id) + ' orders need attention' : '')">
+              <div class="shape-wrap">
+                <app-table-shape [table]="t" />
+                <span class="code" [class.on-ink]="t.status === 'Occupied'">{{ t.code }}</span>
+                @if (attention().get(t.id); as n) { <span class="pip num">{{ n }}</span> }
+              </div>
+              <span class="meta">
+                @switch (t.status) {
+                  @case ('Occupied') {
+                    <span class="num">{{ t.guests }} {{ t.guests === 1 ? 'guest' : 'guests' }}, {{ t.seatedAt | elapsed: clock.now() }}</span>
+                    <strong class="num">{{ t.runningTotal | money: settings.currency() }}</strong>
+                  }
+                  @case ('Free') { <span class="muted">{{ t.seats }} seats</span> }
+                  @default { <span>{{ statusText(t.status) }}</span> }
+                }
+              </span>
+            </button>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>
+
+@if (selectedId(); as id) {
+  <app-table-sheet [tableId]="id" (closed)="close()" (changed)="reload()" />
+}

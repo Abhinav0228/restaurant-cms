@@ -1,0 +1,18 @@
+<svg [attr.viewBox]="'0 0 ' + geo().w + ' ' + geo().h" [attr.width]="geo().w" [attr.height]="geo().h" aria-hidden="true">
+  <defs>
+    <pattern [attr.id]="patternId()" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="var(--paper)" />
+      <line x1="0" y1="0" x2="0" y2="7" stroke="var(--ink-3)" stroke-width="2" />
+    </pattern>
+  </defs>
+  @for (c of geo().chairs; track $index) {
+    <rect [attr.x]="c.x" [attr.y]="c.y" [attr.width]="c.w" [attr.height]="c.h" rx="5" class="chair" [class.taken]="isTaken($index)" />
+  }
+  @if (geo().round) {
+    <circle [attr.cx]="geo().w / 2" [attr.cy]="geo().h / 2" [attr.r]="geo().tw / 2" class="top" [attr.fill]="fill()"
+      [attr.stroke-dasharray]="dash()" />
+  } @else {
+    <rect [attr.x]="(geo().w - geo().tw) / 2" [attr.y]="(geo().h - geo().th) / 2" [attr.width]="geo().tw" [attr.height]="geo().th"
+      rx="12" class="top" [attr.fill]="fill()" [attr.stroke-dasharray]="dash()" />
+  }
+</svg>
