@@ -1,0 +1,15 @@
+.tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.days { display: flex; align-items: center; gap: 2px; }
+.days .input { min-height: 40px; width: auto; }
+.timeline { list-style: none; padding: 0; margin: 0; }
+.timeline li { display: grid; grid-template-columns: 80px 1fr auto; grid-template-areas: 't w s' 't a a'; gap: 6px 16px; padding: 16px 0;
+  border-bottom: 1.5px dashed var(--line); }
+@media (min-width: 1000px) { .timeline li { grid-template-columns: 80px 1fr 200px auto; grid-template-areas: 't w s a'; align-items: center; } }
+.timeline li.past { opacity: .55; }
+time { grid-area: t; font-size: var(--t-lg); font-weight: 720; }
+.who { grid-area: w; display: grid; }
+.note { font-size: var(--t-sm); font-style: italic; color: var(--ink-2); }
+.state { grid-area: s; display: grid; justify-items: start; gap: 2px; font-size: var(--t-sm); }
+.acts { grid-area: a; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.sel { min-height: 32px; padding: 4px 8px; width: auto; font-size: var(--t-sm); }
+.attn time { text-decoration: underline 3px var(--accent); text-underline-offset: 4px; }

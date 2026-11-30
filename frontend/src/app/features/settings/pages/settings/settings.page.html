@@ -1,0 +1,108 @@
+<div class="page">
+  <div class="page-head no-print">
+    <div><h1>Settings</h1><p>Restaurant details, pricing rules, tables and their QR codes.</p></div>
+    <div class="seg" role="tablist">
+      <button role="tab" [attr.aria-pressed]="tab() === 'general'" (click)="tab.set('general')">Restaurant</button>
+      <button role="tab" [attr.aria-pressed]="tab() === 'tables'" (click)="tab.set('tables')">Tables &amp; QR codes</button>
+    </div>
+  </div>
+
+  @if (tab() === 'general') {
+    @if (s(); as s) {
+      <form class="general" (ngSubmit)="saveSettings()">
+        <fieldset [disabled]="!isAdmin()">
+          <h2>Brand colours</h2>
+          <p class="muted">Two neutrals and one accent. The accent only appears on buttons and on things that need attention.</p>
+          <div class="palettes" role="radiogroup" aria-label="Brand colours">
+            @for (p of palettes; track p.value) {
+              <label class="pal" [class.on]="(s.palette ?? 'navy-pink') === p.value">
+                <input type="radio" name="palette" [value]="p.value" [(ngModel)]="s.palette" (ngModelChange)="preview($event)" />
+                <span class="sw" aria-hidden="true">
+                  @for (c of p.swatches; track c) { <i [style.background]="c"></i> }
+                </span>
+                <span>{{ p.label }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        <fieldset [disabled]="!isAdmin()">
+          <h2>Restaurant</h2>
+          <div class="form-grid">
+            <label class="field"><span>Name</span><input name="n" [(ngModel)]="s.name" required /></label>
+            <label class="field"><span>Tagline</span><input name="tg" [(ngModel)]="s.tagline" /></label>
+            <label class="field"><span>Phone</span><input name="ph" [(ngModel)]="s.phone" /></label>
+            <label class="field"><span>Opening hours</span><input name="oh" [(ngModel)]="s.openingHours" /></label>
+          </div>
+          <label class="field"><span>Address</span><input name="ad" [(ngModel)]="s.address" /></label>
+        </fieldset>
+        <fieldset [disabled]="!isAdmin()">
+          <h2>Pricing and service</h2>
+          <div class="form-grid">
+            <label class="field"><span>Currency</span><input name="cu" [(ngModel)]="s.currency" maxlength="3" /></label>
+            <label class="field"><span>Tax (%)</span><input name="tx" type="number" step="0.1" min="0" max="50" [(ngModel)]="s.taxPercent" /></label>
+            <label class="field"><span>Service charge (%)</span><input name="sc" type="number" step="0.5" min="0" max="30" [(ngModel)]="s.serviceChargePercent" />
+              <small>Dine-in only. Takeaway is never charged service.</small></label>
+            <label class="field"><span>Late after (extra minutes)</span><input name="db" type="number" min="0" max="120" [(ngModel)]="s.delayBufferMinutes" />
+              <small>An order is flagged late once it passes its prep time plus this.</small></label>
+            <label class="field"><span>Time zone</span><input name="tz" [(ngModel)]="s.timeZoneId" /></label>
+          </div>
+          <label class="check"><input type="checkbox" class="switch" name="qr" [(ngModel)]="s.qrOrderingEnabled" />Let guests order from the table QR code</label>
+        </fieldset>
+        @if (isAdmin()) {
+          <div><button class="btn btn-primary" [disabled]="busy()">Save settings</button></div>
+        } @else {
+          <p class="muted">Only an admin can change these settings.</p>
+        }
+      </form>
+    }
+  } @else {
+    <div class="tables-head no-print">
+      <p class="muted">Each table's QR code opens its own ordering page. Orders placed from it are linked to that table.</p>
+      <div class="row">
+        <button class="btn" (click)="print()"><app-icon name="print" [size]="18" />Print QR cards</button>
+        <button class="btn btn-ink" (click)="editTable(null)"><app-icon name="plus" [size]="18" />Add table</button>
+      </div>
+    </div>
+    <div class="qr-grid">
+      @for (t of tables(); track t.id) {
+        <article class="qr-card">
+          <img [src]="qr()[t.id]" [alt]="'QR code for ' + t.label" width="148" height="148" />
+          <div class="qr-text">
+            <strong>{{ t.label }}</strong>
+            <span>Scan to see the menu and order</span>
+            <a class="url no-print" [href]="url(t)" target="_blank" rel="noopener">{{ url(t) }}</a>
+            <span class="muted no-print">{{ t.area }}, {{ t.seats }} seats{{ t.isActive ? '' : ', out of service' }}</span>
+          </div>
+          <button class="icon-btn no-print" (click)="editTable(t)" [attr.aria-label]="'Edit ' + t.label"><app-icon name="edit" [size]="18" /></button>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (editing(); as e) {
+  <div class="scrim" (click)="editing.set(null)"></div>
+  <form class="sheet" role="dialog" aria-modal="true" aria-label="Table" (ngSubmit)="saveTable()">
+    <header><h2 style="flex:1">{{ e.id ? 'Edit table' : 'Add table' }}</h2>
+      <button type="button" class="icon-btn" (click)="editing.set(null)" aria-label="Close"><app-icon name="close" /></button></header>
+    <div class="sheet-body" style="display:grid; gap:14px">
+      <div class="form-grid">
+        <label class="field"><span>Code</span><input name="c" [(ngModel)]="tf.code" maxlength="12" required />
+          <small>Used in the QR link, e.g. T12</small></label>
+        <label class="field"><span>Label</span><input name="l" [(ngModel)]="tf.label" required /></label>
+        <label class="field"><span>Seats</span><input name="s" type="number" min="1" max="40" [(ngModel)]="tf.seats" /></label>
+        <label class="field"><span>Area</span><input name="a" [(ngModel)]="tf.area" list="areas" />
+          <datalist id="areas">@for (a of areas(); track a) { <option [value]="a"></option> }</datalist></label>
+        <label class="field"><span>Column on floor plan</span><input name="x" type="number" min="0" [(ngModel)]="tf.gridX" /></label>
+        <label class="field"><span>Row on floor plan</span><input name="y" type="number" min="0" [(ngModel)]="tf.gridY" /></label>
+      </div>
+      <label class="check"><input type="checkbox" class="switch" name="on" [(ngModel)]="tf.isActive" />In service</label>
+      @if (error()) { <p class="form-error">{{ error() }}</p> }
+    </div>
+    <footer>
+      @if (e.id) { <button type="button" class="btn btn-quiet" (click)="deleteTable(e.id)"><app-icon name="trash" [size]="16" />Delete</button> }
+      <span style="flex:1"></span>
+      <button class="btn btn-primary">Save table</button>
+    </footer>
+  </form>
+}

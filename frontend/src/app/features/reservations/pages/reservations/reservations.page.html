@@ -1,0 +1,75 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Bookings</h1>
+      <p>{{ dayLabel() }}: {{ covers() }} guests across {{ list().length }} {{ list().length === 1 ? 'booking' : 'bookings' }}.</p>
+    </div>
+    <div class="tools">
+      <div class="days" role="group" aria-label="Day">
+        <button class="icon-btn" (click)="shift(-1)" aria-label="Previous day"><app-icon name="back" /></button>
+        <input type="date" class="input" [ngModel]="day()" (ngModelChange)="setDay($event)" aria-label="Date" />
+        <button class="icon-btn" (click)="shift(1)" aria-label="Next day"><app-icon name="chevron" /></button>
+      </div>
+      <button class="btn btn-ink" (click)="adding.set(true)"><app-icon name="plus" [size]="18" />Add booking</button>
+    </div>
+  </div>
+
+  @if (list().length === 0) {
+    <div class="empty"><p>No bookings for this day. Guests can book from the public site, or add a phone booking here.</p></div>
+  } @else {
+    <ol class="timeline">
+      @for (r of list(); track r.id) {
+        <li [class.attn]="r.status === 'Requested'" [class.past]="['Completed','Cancelled','NoShow'].includes(r.status)">
+          <time class="num">{{ time(r.reservedFor) }}</time>
+          <div class="who">
+            <strong>{{ r.guestName }}</strong>
+            <span class="muted">{{ r.partySize }} {{ r.partySize === 1 ? 'guest' : 'guests' }}, {{ r.phone }}</span>
+            @if (r.notes) { <span class="note">{{ r.notes }}</span> }
+          </div>
+          <div class="state">
+            <span class="chip" [class.chip-attn]="r.status === 'Requested'" [class.chip-solid]="r.status === 'Seated'">{{ statusText(r.status) }}</span>
+            @if (r.tableLabel) { <span class="muted">{{ r.tableLabel }}</span> }
+          </div>
+          <div class="acts">
+            @switch (r.status) {
+              @case ('Requested') {
+                <select class="input sel" [(ngModel)]="tablePick[r.id]" [attr.aria-label]="'Table for ' + r.guestName">
+                  <option [ngValue]="undefined">Any table</option>
+                  @for (t of fitting(r); track t.id) { <option [ngValue]="t.id">{{ t.label }} ({{ t.seats }})</option> }
+                </select>
+                <button class="btn btn-primary btn-sm" (click)="set(r, 'Confirmed')">Confirm</button>
+                <button class="btn btn-quiet btn-sm" (click)="set(r, 'Cancelled')">Decline</button>
+              }
+              @case ('Confirmed') {
+                <button class="btn btn-ink btn-sm" (click)="set(r, 'Seated')">Seat now</button>
+                <button class="btn btn-quiet btn-sm" (click)="set(r, 'Cancelled')">Cancel</button>
+                <button class="btn btn-quiet btn-sm" (click)="set(r, 'NoShow')">No-show</button>
+              }
+              @case ('Seated') { <button class="btn btn-sm" (click)="set(r, 'Completed')">Mark done</button> }
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  }
+</div>
+
+@if (adding()) {
+  <div class="scrim" (click)="adding.set(false)"></div>
+  <form class="sheet" role="dialog" aria-modal="true" aria-label="Add booking" (ngSubmit)="create()">
+    <header><h2 style="flex:1">Add booking</h2>
+      <button type="button" class="icon-btn" (click)="adding.set(false)" aria-label="Close"><app-icon name="close" /></button></header>
+    <div class="sheet-body" style="display:grid; gap:14px">
+      <label class="field"><span>Guest name</span><input name="n" [(ngModel)]="form.guestName" required /></label>
+      <label class="field"><span>Phone</span><input name="p" type="tel" [(ngModel)]="form.phone" required /></label>
+      <div class="form-grid">
+        <label class="field"><span>Date</span><input name="d" type="date" [(ngModel)]="form.date" required /></label>
+        <label class="field"><span>Time</span><input name="t" type="time" [(ngModel)]="form.time" required /></label>
+        <label class="field"><span>Guests</span><input name="s" type="number" min="1" max="30" [(ngModel)]="form.partySize" required /></label>
+      </div>
+      <label class="field"><span>Notes</span><input name="no" [(ngModel)]="form.notes" /></label>
+      @if (error()) { <p class="form-error">{{ error() }}</p> }
+    </div>
+    <footer><span style="flex:1"></span><button class="btn btn-primary">Save booking</button></footer>
+  </form>
+}

@@ -1,0 +1,52 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Offers</h1>
+      <p>The best live offer is applied to every new order automatically.</p>
+    </div>
+    <button class="btn btn-primary" (click)="edit(null)"><app-icon name="plus" [size]="18" />New offer</button>
+  </div>
+
+  <div class="grid">
+    @for (o of offers(); track o.id) {
+      <article class="offer" [class.live]="o.isLive">
+        <div class="pct num">{{ o.discountPercent }}<span>% off</span></div>
+        <div class="body">
+          <h3>{{ o.title }}</h3>
+          @if (o.description) { <p class="muted">{{ o.description }}</p> }
+          <p class="when">{{ range(o) }}</p>
+        </div>
+        <div class="foot">
+          <span class="chip" [class.chip-solid]="o.isLive">{{ o.isLive ? 'Live now' : !o.isEnabled ? 'Switched off' : isPast(o) ? 'Ended' : 'Scheduled' }}</span>
+          <button class="btn btn-sm" (click)="edit(o)">Edit</button>
+        </div>
+      </article>
+    } @empty {
+      <div class="empty"><p>No offers yet. Create one for happy hour or a weekday lunch deal.</p></div>
+    }
+  </div>
+</div>
+
+@if (editing(); as e) {
+  <div class="scrim" (click)="editing.set(null)"></div>
+  <form class="sheet" role="dialog" aria-modal="true" aria-label="Offer" (ngSubmit)="save()">
+    <header><h2 style="flex:1">{{ e.id ? 'Edit offer' : 'New offer' }}</h2>
+      <button type="button" class="icon-btn" (click)="editing.set(null)" aria-label="Close"><app-icon name="close" /></button></header>
+    <div class="sheet-body" style="display:grid; gap:14px">
+      <label class="field"><span>Title</span><input name="t" [(ngModel)]="form.title" required maxlength="100" placeholder="Happy hour" /></label>
+      <label class="field"><span>Description</span><input name="d" [(ngModel)]="form.description" maxlength="400" /></label>
+      <label class="field"><span>Discount (%)</span><input name="p" type="number" min="1" max="90" [(ngModel)]="form.discountPercent" required /></label>
+      <div class="form-grid">
+        <label class="field"><span>Starts</span><input name="s" type="datetime-local" [(ngModel)]="form.startsAt" required /></label>
+        <label class="field"><span>Ends</span><input name="e" type="datetime-local" [(ngModel)]="form.endsAt" required /></label>
+      </div>
+      <label class="check"><input type="checkbox" class="switch" name="on" [(ngModel)]="form.isEnabled" />Switched on</label>
+      @if (error()) { <p class="form-error">{{ error() }}</p> }
+    </div>
+    <footer>
+      @if (e.id) { <button type="button" class="btn btn-quiet" (click)="remove(e.id)"><app-icon name="trash" [size]="16" />Delete</button> }
+      <span style="flex:1"></span>
+      <button class="btn btn-primary">Save offer</button>
+    </footer>
+  </form>
+}
