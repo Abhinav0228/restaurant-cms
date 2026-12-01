@@ -1,0 +1,136 @@
+<div class="qr">
+  @if (error()) {
+    <div class="center">
+      <h1>We couldn't find this table</h1>
+      <p class="muted">{{ error() }}</p>
+      <p class="muted">Please ask a member of staff to help you order.</p>
+    </div>
+  } @else if (!table() || !menu()) {
+    <div class="center"><div class="skeleton" style="height: 220px; width: 100%"></div></div>
+  } @else {
+    <header class="hero">
+      <p class="where">{{ table()!.restaurantName }}</p>
+      <h1>You're at <span class="tbl">{{ table()!.label }}</span></h1>
+      @if (menu()!.liveOffers.length) {
+        <p class="offer">{{ menu()!.liveOffers[0].title }}: {{ menu()!.liveOffers[0].discountPercent }}% off, applied automatically</p>
+      }
+      @if (!table()!.canOrder) { <p class="blocked">{{ table()!.message }}</p> }
+    </header>
+
+    @if (myOrders().length) {
+      <section class="mine" aria-label="Your orders">
+        <h2>Your orders</h2>
+        @for (o of myOrders(); track o.id) {
+          <div class="mine-row">
+            <span class="num">#{{ o.number }}</span>
+            <span class="items">{{ summary(o) }}</span>
+            <span class="state" [class.ready]="o.status === 'Ready'">{{ guestStatus(o) }}</span>
+          </div>
+        }
+      </section>
+    }
+
+    <nav class="tabs" aria-label="Menu sections">
+      @for (c of menu()!.categories; track c.id) {
+        <a [href]="'#cat-' + c.id" (click)="jump($event, c.id)" [class.active]="activeCat() === c.id">{{ c.name }}</a>
+      }
+    </nav>
+
+    @for (c of menu()!.categories; track c.id) {
+      <section class="cat" [id]="'cat-' + c.id">
+        <div class="cat-head">
+          <h2>{{ c.name }}</h2>
+          @if (!c.servingNow) {
+            <p class="muted">Served {{ time(c.availableFrom) }} to {{ time(c.availableUntil) }}</p>
+          } @else if (c.description) { <p class="muted">{{ c.description }}</p> }
+        </div>
+        <ul>
+          @for (i of c.items; track i.id) {
+            <li [class.off]="!i.isAvailable || !c.servingNow">
+              <div class="txt">
+                <h3>{{ i.name }}</h3>
+                @if (i.description) { <p>{{ i.description }}</p> }
+                <div class="diet">
+                  @for (t of i.tags; track t) { <span>{{ tagLabel(t) }}</span> }
+                </div>
+              </div>
+              <div class="buy">
+                <span class="num price">{{ i.price | money: menu()!.currency }}</span>
+                @if (!i.isAvailable) {
+                  <span class="muted small">Sold out</span>
+                } @else if (c.servingNow && table()!.canOrder) {
+                  @if (cart.quantityOf(i.id); as q) {
+                    <button class="add has" (click)="pick(i)" [attr.aria-label]="'Add another ' + i.name"><span class="num">{{ q }}</span></button>
+                  } @else {
+                    <button class="add" (click)="pick(i)" [attr.aria-label]="'Add ' + i.name"><app-icon name="plus" [size]="20" /></button>
+                  }
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    <p class="foot muted">Prices include no service charge. Tax is added at checkout.</p>
+  }
+</div>
+
+@if (!cart.isEmpty() && !reviewing()) {
+  <div class="cartbar">
+    <button class="btn btn-primary btn-lg btn-block" (click)="reviewing.set(true)">
+      View order, {{ cart.count() }} {{ cart.count() === 1 ? 'item' : 'items' }}
+      <span class="num" style="margin-left:auto">{{ cart.subtotal() | money: menu()?.currency ?? 'INR' }}</span>
+    </button>
+  </div>
+}
+
+@if (reviewing()) {
+  <div class="scrim" (click)="reviewing.set(false)"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="Your order">
+    <header>
+      <h2 style="flex:1">Your order</h2>
+      <button class="icon-btn" (click)="reviewing.set(false)" aria-label="Close"><app-icon name="close" /></button>
+    </header>
+    <div class="sheet-body">
+      @for (l of cart.lines(); track l.key) {
+        <div class="line">
+          <div class="txt">
+            <strong>{{ l.item.name }}</strong>
+            @if (l.optionIds.length) { <small>{{ names(l.item, l.optionIds) }}</small> }
+            @if (l.notes) { <small>“{{ l.notes }}”</small> }
+          </div>
+          <div class="stepper">
+            <button class="icon-btn" (click)="cart.setQuantity(l.key, l.quantity - 1)" [attr.aria-label]="'Remove one ' + l.item.name"><app-icon name="minus" [size]="16" /></button>
+            <span class="num">{{ l.quantity }}</span>
+            <button class="icon-btn" (click)="cart.setQuantity(l.key, l.quantity + 1)" [attr.aria-label]="'Add one ' + l.item.name"><app-icon name="plus" [size]="16" /></button>
+          </div>
+          <span class="num">{{ price(l.item, l.optionIds) * l.quantity | money: menu()!.currency }}</span>
+        </div>
+      }
+      <div class="form">
+        <label class="field"><span>Your name <small>(optional)</small></span><input [(ngModel)]="name" maxlength="80" autocomplete="given-name" /></label>
+        <label class="field"><span>Anything we should know?</span><textarea [(ngModel)]="notes" maxlength="500" placeholder="Allergies, or bring the dessert later"></textarea></label>
+      </div>
+    </div>
+    <footer>
+      <button class="btn btn-primary btn-lg btn-block" (click)="placeOrder()" [disabled]="busy() || cart.isEmpty()">
+        {{ busy() ? 'Sending…' : 'Place order' }}
+        <span class="num" style="margin-left:auto">{{ cart.subtotal() | money: menu()!.currency }}</span>
+      </button>
+    </footer>
+  </section>
+}
+
+@if (choosing(); as item) {
+  <app-item-options [item]="item" [currency]="menu()?.currency ?? 'INR'" (done)="added($event)" (cancel)="choosing.set(null)" />
+}
+
+@if (confirmation(); as o) {
+  <div class="scrim" (click)="confirmation.set(null)"></div>
+  <div class="placed panel" role="alertdialog" aria-modal="true" aria-labelledby="placed-title">
+    <span class="tick"><app-icon name="check" [size]="28" /></span>
+    <h2 id="placed-title">Order #{{ o.number }} is in</h2>
+    <p class="muted">The team at {{ table()?.label }} has it. You'll see it move from new to cooking to ready right here.</p>
+    <button class="btn btn-ink btn-block" (click)="confirmation.set(null)">Back to the menu</button>
+  </div>
+}
