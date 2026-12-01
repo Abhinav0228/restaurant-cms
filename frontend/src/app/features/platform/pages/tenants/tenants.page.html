@@ -1,0 +1,113 @@
+<header class="topbar">
+  <span class="brand"><span class="mark" aria-hidden="true"></span>Restaurant CMS <span class="muted">Platform</span></span>
+  <div class="who">
+    <app-theme-toggle />
+    <span class="muted">{{ auth.user()?.fullName }}</span>
+    <button class="icon-btn" (click)="auth.logout()" aria-label="Sign out" title="Sign out"><app-icon name="logout" /></button>
+  </div>
+</header>
+
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Restaurants</h1>
+      <p>{{ activeCount() }} active of {{ tenants().length }}. Each restaurant has its own staff, menu, tables and guest website.</p>
+    </div>
+    <button class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" [size]="18" />Add restaurant</button>
+  </div>
+
+  <label class="search field">
+    <span class="sr-only">Find a restaurant</span>
+    <input type="search" placeholder="Find by name or address" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+  </label>
+
+  @if (loading()) {
+    <p class="muted">Loading restaurants…</p>
+  } @else {
+    <ul class="list" role="list">
+      @for (t of shown(); track t.id) {
+        <li class="row" [class.off]="t.status === 'Suspended'">
+          <div class="id">
+            <strong>{{ t.name }}</strong>
+            <a class="addr" [routerLink]="['/r', t.slug]" target="_blank">/r/{{ t.slug }}</a>
+          </div>
+          <span class="since muted">Since {{ since(t.createdAt) }}</span>
+          <label class="plan field">
+            <span class="sr-only">Plan for {{ t.name }}</span>
+            <select [ngModel]="t.plan" (ngModelChange)="changePlan(t, $event)">
+              @for (p of plans; track p.value) { <option [value]="p.value">{{ p.label }}</option> }
+            </select>
+          </label>
+          <span class="chip" [class.chip-solid]="t.status === 'Active'">{{ t.status === 'Active' ? 'Active' : 'Suspended' }}</span>
+          <button class="btn btn-sm" (click)="toggleSuspended(t)">{{ t.status === 'Active' ? 'Suspend' : 'Reactivate' }}</button>
+        </li>
+      } @empty {
+        <li class="empty"><p>{{ query() ? 'No restaurant matches that search.' : 'No restaurants yet. Add the first one.' }}</p></li>
+      }
+    </ul>
+  }
+</div>
+
+@if (creating()) {
+  <div class="scrim" (click)="creating.set(false)"></div>
+  <form class="sheet" role="dialog" aria-modal="true" aria-label="Add restaurant" (ngSubmit)="create()" #f="ngForm">
+    <header>
+      <h2 style="flex:1">Add restaurant</h2>
+      <button type="button" class="icon-btn" (click)="creating.set(false)" aria-label="Close"><app-icon name="close" /></button>
+    </header>
+    <div class="sheet-body form">
+      <fieldset>
+        <legend>Restaurant</legend>
+        <label class="field"><span>Name</span>
+          <input name="name" [ngModel]="form.name" (ngModelChange)="nameChanged($event)" required maxlength="100" placeholder="Blue Door Café" />
+          @if (fieldError('name'); as m) { <small class="form-error">{{ m }}</small> }
+        </label>
+        <label class="field"><span>Web address</span>
+          <span class="slug"><span class="muted">/r/</span><input name="slug" [ngModel]="form.slug" (ngModelChange)="slugChanged($event)" required maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" /></span>
+          <small class="muted">Lower-case letters, numbers and dashes. Guests and QR codes use this address.</small>
+          @if (fieldError('slug'); as m) { <small class="form-error">{{ m }}</small> }
+        </label>
+        <div class="form-grid">
+          <label class="field"><span>Currency</span><input name="cur" [(ngModel)]="form.currency" required maxlength="3" /></label>
+          <label class="field"><span>Time zone</span><input name="tz" [(ngModel)]="form.timeZoneId" required /></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Plan</legend>
+        <div class="plans">
+          @for (p of plans; track p.value) {
+            <label class="plan-card" [class.on]="form.plan === p.value">
+              <input type="radio" name="plan" [value]="p.value" [(ngModel)]="form.plan" />
+              <strong>{{ p.label }}</strong>
+              <span>{{ p.tables }}</span>
+              <span>{{ p.staff }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Owner account</legend>
+        <label class="field"><span>Full name</span><input name="on" [(ngModel)]="form.ownerName" required maxlength="100" /></label>
+        <label class="field"><span>Email</span>
+          <input name="oe" type="email" [(ngModel)]="form.ownerEmail" required autocomplete="off" />
+          @if (fieldError('ownerEmail'); as m) { <small class="form-error">{{ m }}</small> }
+        </label>
+        <label class="field"><span>Temporary password</span>
+          <input name="op" type="password" [(ngModel)]="form.ownerPassword" required minlength="8" autocomplete="new-password" />
+          <small class="muted">At least 8 characters. Ask the owner to change it after signing in.</small>
+          @if (fieldError('ownerPassword'); as m) { <small class="form-error">{{ m }}</small> }
+        </label>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" class="switch" name="sample" [(ngModel)]="form.withSampleData" />Start with a sample menu and tables</label>
+      @if (generalError(); as m) { <p class="form-error" role="alert">{{ m }}</p> }
+    </div>
+    <footer>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-quiet" (click)="creating.set(false)">Cancel</button>
+      <button class="btn btn-primary" [disabled]="saving() || !f.valid">{{ saving() ? 'Creating…' : 'Create restaurant' }}</button>
+    </footer>
+  </form>
+}
