@@ -1,0 +1,44 @@
+<div class="kds">
+  <div class="head">
+    <h1>Kitchen</h1>
+    <div class="counts">
+      <span><strong class="num">{{ queue().length }}</strong> to cook</span>
+      <span><strong class="num">{{ ready().length }}</strong> at the pass</span>
+    </div>
+    <div class="seg" role="group" aria-label="Show">
+      <button [attr.aria-pressed]="view() === 'queue'" (click)="view.set('queue')">To cook</button>
+      <button [attr.aria-pressed]="view() === 'ready'" (click)="view.set('ready')">At the pass</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    @for (o of (view() === 'queue' ? queue() : ready()); track o.id) {
+      <article class="kt" [class.late]="late(o)" [class.cooking]="o.status === 'Preparing'">
+        <header>
+          <strong class="num">#{{ o.number }}</strong>
+          <span>{{ o.type === 'Takeaway' ? 'Takeaway' : o.tableLabel }}</span>
+          <span class="timer num"><app-icon name="clock" [size]="16" />{{ (o.preparingAt ?? o.placedAt) | elapsed: clock.now() }}</span>
+        </header>
+        <ul>
+          @for (i of o.items; track i.id) {
+            <li>
+              <span class="q num">{{ i.quantity }}</span>
+              <span>{{ i.name }}
+                @for (m of i.modifiers; track m.name) { <small>+ {{ m.name }}</small> }
+                @if (i.notes) { <small class="note">{{ i.notes }}</small> }
+              </span>
+            </li>
+          }
+        </ul>
+        @if (o.notes) { <p class="note-box">{{ o.notes }}</p> }
+        @if (step(o); as s) {
+          <button class="btn btn-lg btn-block" [class.btn-primary]="s.status === 'Ready'" [class.btn-ink]="s.status !== 'Ready'"
+            (click)="move(o, s.status)">{{ s.label }}</button>
+        }
+      </article>
+    } @empty {
+      <div class="empty"><h3>{{ view() === 'queue' ? 'All caught up' : 'Nothing waiting at the pass' }}</h3>
+        <p>New orders appear here the moment they're placed.</p></div>
+    }
+  </div>
+</div>

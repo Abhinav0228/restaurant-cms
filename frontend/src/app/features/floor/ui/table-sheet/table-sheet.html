@@ -1,0 +1,120 @@
+<div class="scrim" (click)="closed.emit()"></div>
+<section class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="detail()?.table?.label ?? 'Table'">
+  @if (detail(); as d) {
+    <header>
+      <div style="flex:1">
+        <h2>{{ d.table.label }}</h2>
+        <p class="muted">
+          @switch (d.table.status) {
+            @case ('Occupied') { {{ d.session?.guests }} {{ d.session?.guests === 1 ? 'guest' : 'guests' }}, seated {{ d.session?.openedAt ?? null | elapsed: clock.now() }} ago
+              @if (d.session?.waiterName) { with {{ d.session?.waiterName }} } }
+            @case ('Free') { Free, {{ d.table.seats }} seats in {{ d.table.area }} }
+            @case ('Reserved') { Held for a booking }
+            @case ('Cleaning') { Bill settled. Clear and reset the table. }
+          }
+        </p>
+      </div>
+      <button class="icon-btn" (click)="closed.emit()" aria-label="Close"><app-icon name="close" /></button>
+    </header>
+
+    <div class="sheet-body">
+      @if (finalBill(); as fb) {
+        <div class="receipt" aria-label="Final bill">
+          <h3>Bill settled</h3>
+          @for (o of fb.orders; track o.id) {
+            @for (i of o.items; track i.id) {
+              <div class="row"><span>{{ i.quantity }}× {{ i.name }}</span><span class="num">{{ i.lineTotal | money: cur() }}</span></div>
+            }
+          }
+          <hr class="rule" />
+          <div class="row"><span>Subtotal</span><span class="num">{{ fb.bill?.subtotal | money: cur() }}</span></div>
+          @if (fb.bill?.discount) { <div class="row"><span>Discount</span><span class="num">−{{ fb.bill?.discount | money: cur() }}</span></div> }
+          @if (fb.bill?.serviceCharge) { <div class="row"><span>Service</span><span class="num">{{ fb.bill?.serviceCharge | money: cur() }}</span></div> }
+          <div class="row"><span>Tax</span><span class="num">{{ fb.bill?.tax | money: cur() }}</span></div>
+          <div class="row total"><span>Total</span><span class="num">{{ fb.bill?.total | money: cur() }}</span></div>
+        </div>
+      } @else if (composing()) {
+        <app-order-composer [tableId]="d.table.id" [currency]="cur()" (placed)="onPlaced($event)" (cancelled)="composing.set(false)" />
+      } @else {
+        @if (d.table.status === 'Free' || d.table.status === 'Reserved') {
+          <div class="seat">
+            <label class="field">
+              <span>Guests</span>
+              <div class="stepper">
+                <button class="icon-btn" (click)="guests.set(guests() - 1)" [disabled]="guests() <= 1" aria-label="Fewer guests"><app-icon name="minus" /></button>
+                <span class="num">{{ guests() }}</span>
+                <button class="icon-btn" (click)="guests.set(guests() + 1)" [disabled]="guests() >= 40" aria-label="More guests"><app-icon name="plus" /></button>
+              </div>
+            </label>
+            <p class="muted">Guests can also scan the QR code on {{ d.table.label }}. Their first order seats the table automatically.</p>
+          </div>
+        }
+
+        @if (d.orders.length > 0) {
+          <h3 class="section-title">Orders at this table <span class="muted num">{{ d.orders.length }}</span></h3>
+          <div class="orders">
+            @for (o of d.orders; track o.id) {
+              <app-order-ticket [order]="o" [currency]="cur()" [now]="clock.now()" [showTable]="false"
+                (advance)="advance(o, $event)" (cancelOrder)="cancel(o)" />
+            }
+          </div>
+        } @else if (d.table.status === 'Occupied') {
+          <div class="empty"><p>No orders yet. Take one now, or wait for the guests to order with the QR code.</p></div>
+        }
+
+        @if (d.bill && d.bill.orderCount > 0) {
+          <div class="bill">
+            <div class="row"><span>Subtotal</span><span class="num">{{ d.bill.subtotal | money: cur() }}</span></div>
+            @if (d.bill.discount) { <div class="row"><span>Discount</span><span class="num">−{{ d.bill.discount | money: cur() }}</span></div> }
+            @if (d.bill.serviceCharge) { <div class="row"><span>Service charge</span><span class="num">{{ d.bill.serviceCharge | money: cur() }}</span></div> }
+            <div class="row"><span>Tax</span><span class="num">{{ d.bill.tax | money: cur() }}</span></div>
+            <div class="row total"><span>Running bill</span><span class="num">{{ d.bill.total | money: cur() }}</span></div>
+          </div>
+        }
+      }
+    </div>
+
+    @if (!composing()) {
+      <footer>
+        @if (finalBill()) {
+          <button class="btn" (click)="print()"><app-icon name="print" [size]="18" />Print</button>
+          <button class="btn btn-primary" style="flex:1" (click)="markClean()" [disabled]="busy()">Table cleared</button>
+        } @else {
+          @switch (d.table.status) {
+            @case ('Occupied') {
+              <button class="btn btn-ink" style="flex:1" (click)="composing.set(true)"><app-icon name="plus" [size]="18" />Add order</button>
+              @if (canSettle()) {
+                <button class="btn btn-primary" style="flex:1" (click)="settle()" [disabled]="busy()">Settle bill</button>
+              } @else {
+                <button class="btn" style="flex:1" disabled [title]="'Serve or cancel open orders first'">Settle bill</button>
+              }
+            }
+            @case ('Cleaning') {
+              <button class="btn btn-primary btn-block" (click)="markClean()" [disabled]="busy()">Table cleared</button>
+            }
+            @default {
+              <button class="btn" style="flex:1" (click)="composing.set(true)">Take order</button>
+              <button class="btn btn-primary" style="flex:1" (click)="seat()" [disabled]="busy()">Seat {{ guests() }}</button>
+            }
+          }
+        }
+      </footer>
+    }
+  } @else {
+    <div class="sheet-body" style="padding-top:24px"><div class="skeleton" style="height: 200px"></div></div>
+  }
+</section>
+
+@if (cancelling(); as o) {
+  <div class="scrim" style="z-index:50" (click)="cancelling.set(null)"></div>
+  <div class="confirm panel" role="alertdialog" aria-modal="true" aria-labelledby="cancel-title">
+    <h3 id="cancel-title">Cancel order #{{ o.number }}?</h3>
+    <label class="field"><span>Reason</span>
+      <input [(ngModel)]="cancelReason" placeholder="e.g. guest changed their mind" maxlength="200" autofocus />
+    </label>
+    <div class="confirm-actions">
+      <button class="btn btn-quiet" (click)="cancelling.set(null)">Keep order</button>
+      <button class="btn btn-ink" [disabled]="!cancelReason.trim()" (click)="confirmCancel(o)">Cancel order</button>
+    </div>
+  </div>
+}

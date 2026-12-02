@@ -1,0 +1,62 @@
+<div class="composer">
+  <div class="top">
+    <button class="btn btn-quiet btn-sm" (click)="cancelled.emit()"><app-icon name="back" [size]="16" />Back</button>
+    <label class="search">
+      <app-icon name="search" [size]="18" />
+      <input [(ngModel)]="query" placeholder="Search the menu" aria-label="Search the menu" />
+    </label>
+  </div>
+  <div class="cats seg" role="group" aria-label="Category">
+    <button [attr.aria-pressed]="cat() === null" (click)="cat.set(null)">All</button>
+    @for (c of categories(); track c.id) {
+      <button [attr.aria-pressed]="cat() === c.id" (click)="cat.set(c.id)">{{ c.name }}</button>
+    }
+  </div>
+
+  <ul class="items">
+    @for (i of visible(); track i.id) {
+      <li [class.out]="!i.isAvailable">
+        <button (click)="pick(i)" [disabled]="!i.isAvailable" [attr.aria-label]="'Add ' + i.name">
+          <span class="name">{{ i.name }}
+            @if (!i.isAvailable) { <small>Sold out</small> }
+            @else if (i.modifierGroups.length) { <small>Options</small> }
+          </span>
+          <span class="num">{{ i.price | money: currency() }}</span>
+          @if (cart.quantityOf(i.id); as q) { <span class="inq num">{{ q }}</span> } @else { <app-icon name="plus" [size]="18" /> }
+        </button>
+      </li>
+    } @empty {
+      <li class="muted" style="padding:12px">Nothing matches “{{ query }}”.</li>
+    }
+  </ul>
+
+  @if (!cart.isEmpty()) {
+    <div class="cart" aria-label="Order so far">
+      @for (l of cart.lines(); track l.key) {
+        <div class="line">
+          <div class="stepper">
+            <button class="icon-btn" (click)="cart.setQuantity(l.key, l.quantity - 1)" [attr.aria-label]="'Remove one ' + l.item.name"><app-icon name="minus" [size]="16" /></button>
+            <span class="num">{{ l.quantity }}</span>
+            <button class="icon-btn" (click)="cart.setQuantity(l.key, l.quantity + 1)" [attr.aria-label]="'Add one ' + l.item.name"><app-icon name="plus" [size]="16" /></button>
+          </div>
+          <span class="lname">{{ l.item.name }}
+            @if (l.optionIds.length) { <small>{{ names(l.item, l.optionIds) }}</small> }
+            @if (l.notes) { <small>“{{ l.notes }}”</small> }
+          </span>
+          <span class="num">{{ price(l.item, l.optionIds) * l.quantity | money: currency() }}</span>
+        </div>
+      }
+      @if (!tableId()) {
+        <label class="field"><span>Customer name</span><input [(ngModel)]="customer" maxlength="80" /></label>
+      }
+      <label class="field"><span>Order note</span><input [(ngModel)]="notes" maxlength="500" placeholder="Allergies, timing, anything the kitchen should know" /></label>
+      <button class="btn btn-primary btn-lg btn-block" (click)="place()" [disabled]="busy() || (!tableId() && !customer.trim())">
+        Send {{ cart.count() }} {{ cart.count() === 1 ? 'item' : 'items' }} to kitchen, {{ cart.subtotal() | money: currency() }}
+      </button>
+    </div>
+  }
+</div>
+
+@if (choosing(); as item) {
+  <app-item-options [item]="item" [currency]="currency()" (done)="added($event)" (cancel)="choosing.set(null)" />
+}

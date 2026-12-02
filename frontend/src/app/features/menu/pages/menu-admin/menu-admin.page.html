@@ -1,0 +1,111 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Menu</h1>
+      <p>{{ items().length }} items in {{ categories().length }} sections. Changes show on the guest menu and QR pages straight away.</p>
+    </div>
+    <button class="btn btn-primary" (click)="newItem()" [disabled]="!categories().length">
+      <app-icon name="plus" [size]="18" />Add item
+    </button>
+  </div>
+
+  <div class="layout">
+    <aside class="cats" aria-label="Menu sections">
+      <div class="cats-head">
+        <h2>Sections</h2>
+        <button class="btn btn-sm" (click)="editCategory(null)"><app-icon name="plus" [size]="16" />Section</button>
+      </div>
+      <button class="cat all" [class.on]="selected() === null" (click)="selected.set(null)">
+        <span>All items</span><span class="num muted">{{ items().length }}</span>
+      </button>
+      <div cdkDropList (cdkDropListDropped)="reorder($event)" class="cat-list">
+        @for (c of categories(); track c.id) {
+          <div class="cat" cdkDrag [class.on]="selected() === c.id" [class.inactive]="!c.isActive">
+            <span class="grip" cdkDragHandle aria-label="Drag to reorder" title="Drag to reorder"><app-icon name="grip" [size]="16" /></span>
+            <button class="cat-btn" (click)="selected.set(c.id)">
+              <span class="cname">{{ c.name }}
+                @if (c.availableFrom) { <small>{{ time(c.availableFrom) }} to {{ time(c.availableUntil) }}</small> }
+                @if (!c.isActive) { <small>Hidden</small> }
+              </span>
+              <span class="num muted">{{ c.itemCount }}</span>
+            </button>
+            <button class="icon-btn" (click)="editCategory(c)" [attr.aria-label]="'Edit ' + c.name"><app-icon name="edit" [size]="16" /></button>
+          </div>
+        }
+      </div>
+    </aside>
+
+    <section class="items" aria-label="Items">
+      <label class="search">
+        <app-icon name="search" [size]="18" />
+        <input [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Search items" aria-label="Search items" />
+      </label>
+      @if (loading()) {
+        <div class="skeleton" style="height: 240px"></div>
+      } @else {
+        <table class="list">
+          <thead>
+            <tr><th>Item</th><th class="r">Price</th><th class="hide-sm">Prep</th><th>On sale</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (i of visible(); track i.id) {
+              <tr [class.inactive]="!i.isActive">
+                <td>
+                  <button class="name" (click)="editItem(i)">{{ i.name }}</button>
+                  <div class="sub">
+                    @if (selected() === null) { <span>{{ catName(i.categoryId) }}</span> }
+                    @for (t of i.tags; track t) { <span>{{ tag(t) }}</span> }
+                    @if (i.modifierGroups.length) { <span>{{ i.modifierGroups.length }} option {{ i.modifierGroups.length === 1 ? 'group' : 'groups' }}</span> }
+                    @if (!i.isActive) { <span>Hidden from menu</span> }
+                  </div>
+                </td>
+                <td class="r num">{{ i.price | money: settings.currency() }}</td>
+                <td class="num hide-sm">{{ i.prepMinutes }} min</td>
+                <td>
+                  <label class="avail">
+                    <input type="checkbox" class="switch" [checked]="i.isAvailable" (change)="toggle(i)"
+                      [attr.aria-label]="(i.isAvailable ? 'Mark sold out: ' : 'Put back on sale: ') + i.name" />
+                    <span class="hide-sm">{{ i.isAvailable ? 'Yes' : 'Sold out' }}</span>
+                  </label>
+                </td>
+                <td class="r"><button class="icon-btn" (click)="editItem(i)" [attr.aria-label]="'Edit ' + i.name"><app-icon name="edit" [size]="18" /></button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5"><div class="empty" style="margin-top:12px">
+                <p>{{ query() ? 'No items match your search.' : 'No items in this section yet.' }}</p>
+                @if (!query()) { <button class="btn btn-sm" (click)="newItem()">Add the first item</button> }
+              </div></td></tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  </div>
+</div>
+
+@if (editingItem(); as e) {
+  <app-item-editor [item]="e.item" [categories]="categories()" [defaultCategoryId]="selected() ?? categories()[0]?.id ?? ''"
+    [currency]="settings.currency()" (saved)="afterSave()" (closed)="editingItem.set(null)" />
+}
+
+@if (editingCat(); as e) {
+  <div class="scrim" (click)="editingCat.set(null)"></div>
+  <form class="dialog panel" role="dialog" aria-modal="true" aria-labelledby="cat-title" (ngSubmit)="saveCategory()">
+    <h3 id="cat-title">{{ e.id ? 'Edit section' : 'New section' }}</h3>
+    <label class="field"><span>Name</span><input name="name" [(ngModel)]="catForm.name" required maxlength="80" /></label>
+    <label class="field"><span>Description</span><input name="desc" [(ngModel)]="catForm.description" maxlength="400" /></label>
+    <div class="form-grid">
+      <label class="field"><span>Served from</span><input name="from" type="time" [(ngModel)]="catForm.availableFrom" /></label>
+      <label class="field"><span>Served until</span><input name="until" type="time" [(ngModel)]="catForm.availableUntil" /></label>
+    </div>
+    <small class="muted">Leave both times empty to serve all day. Outside these hours the section shows but can't be ordered.</small>
+    <label class="check"><input type="checkbox" class="switch" name="active" [(ngModel)]="catForm.isActive" />Show on menu</label>
+    @if (catError()) { <p class="form-error">{{ catError() }}</p> }
+    <div class="row">
+      @if (e.id) { <button type="button" class="btn btn-quiet" (click)="deleteCategory(e.id)"><app-icon name="trash" [size]="16" />Delete</button> }
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-quiet" (click)="editingCat.set(null)">Cancel</button>
+      <button class="btn btn-primary" [disabled]="!catForm.name.trim()">Save section</button>
+    </div>
+  </form>
+}
