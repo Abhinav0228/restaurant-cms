@@ -1,0 +1,144 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "backend: build",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/backend/RestaurantCms.sln",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "backend: test",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "test"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "group": "test",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "backend: watch API",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "watch",
+        "run",
+        "--project",
+        "src/RestaurantCms.Api",
+        "--launch-profile",
+        "http"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "isBackground": true,
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "backend: add migration",
+      "type": "shell",
+      "command": "dotnet ef migrations add ${input:migrationName} --project src/RestaurantCms.Infrastructure --startup-project src/RestaurantCms.Api --output-dir Persistence/Migrations",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: update database",
+      "type": "shell",
+      "command": "dotnet ef database update --project src/RestaurantCms.Infrastructure --startup-project src/RestaurantCms.Api",
+      "options": {
+        "cwd": "${workspaceFolder}/backend",
+        "env": {
+          "ASPNETCORE_ENVIRONMENT": "Development"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "frontend: install",
+      "type": "npm",
+      "script": "install",
+      "path": "frontend",
+      "problemMatcher": []
+    },
+    {
+      "label": "frontend: start",
+      "type": "npm",
+      "script": "start",
+      "path": "frontend",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Changes detected|Building",
+          "endsPattern": "bundle generation (complete|failed)|Watch mode enabled"
+        }
+      }
+    },
+    {
+      "label": "frontend: start (mock API)",
+      "type": "npm",
+      "script": "start:mock",
+      "path": "frontend",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Changes detected|Building",
+          "endsPattern": "bundle generation (complete|failed)|Watch mode enabled"
+        }
+      }
+    },
+    {
+      "label": "frontend: unit tests",
+      "type": "npm",
+      "script": "test:ci",
+      "path": "frontend",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "frontend: e2e tests",
+      "type": "npm",
+      "script": "e2e",
+      "path": "frontend",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "dev: API + web",
+      "dependsOn": [
+        "backend: watch API",
+        "frontend: start"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "migrationName",
+      "type": "promptString",
+      "description": "Migration name, e.g. AddMenuItemImages"
+    }
+  ]
+}
