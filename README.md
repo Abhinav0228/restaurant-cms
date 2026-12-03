@@ -69,15 +69,19 @@ All of them use the password from `Seed:Password` (`ChangeMe!123` by default). C
 
 ## Migrations
 
-The API calls `EnsureCreated` until the first migration exists, so it runs straight away. On Windows, `setup.cmd` creates the first migration for you. To do it by hand:
+The schema is managed by EF Core migrations in `backend/src/RestaurantCms.Infrastructure/Persistence/Migrations`. On startup the API applies any migrations the database hasn't had yet, so existing data is kept and upgraded in place.
+
+After changing an entity or its configuration, add a migration and commit it with the change:
 
 ```bash
 cd backend
 dotnet tool restore
-dotnet ef migrations add Initial -p src/RestaurantCms.Infrastructure -s src/RestaurantCms.Api -o Persistence/Migrations
+dotnet ef migrations add <DescriptiveName> -p src/RestaurantCms.Infrastructure -s src/RestaurantCms.Api -o Persistence/Migrations
 ```
 
-Once a migration exists, startup runs `Migrate()` instead.
+A test (`Every_model_change_has_a_migration`) fails if the model changed without a migration, so CI catches a forgotten one.
+
+With Docker, data lives in the `pgdata` volume and survives restarts and rebuilds. `docker compose down -v` deletes it.
 
 ## Tests
 
