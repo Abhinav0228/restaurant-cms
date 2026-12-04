@@ -1,0 +1,43 @@
+<app-public-header [name]="menu()?.restaurantName ?? ''" />
+<main>
+  <div class="head">
+    <h1>Menu</h1>
+    <div class="filters" role="group" aria-label="Filter by diet">
+      @for (t of filters; track t.value) {
+        <button class="chip" [class.chip-solid]="diet() === t.value" [attr.aria-pressed]="diet() === t.value"
+          (click)="diet.set(diet() === t.value ? null : t.value)">{{ t.label }}</button>
+      }
+    </div>
+  </div>
+
+  @if (!menu()) {
+    <div class="skeleton" style="height: 400px"></div>
+  }
+  <div class="sections">
+    @for (c of filtered(); track c.id) {
+      <section [attr.aria-labelledby]="'h-' + c.id">
+        <h2 [id]="'h-' + c.id">{{ c.name }}</h2>
+        <p class="cdesc muted">
+          @if (c.availableFrom) { {{ time(c.availableFrom) }} to {{ time(c.availableUntil) }} } @else { {{ c.description }} }
+        </p>
+        <ul>
+          @for (i of c.items; track i.id) {
+            <li [class.out]="!i.isAvailable">
+              <span class="item">{{ i.name }}</span>
+              <span class="leader" aria-hidden="true"></span>
+              <span class="num price">{{ i.isAvailable ? (i.price | money: menu()!.currency) : 'Sold out' }}</span>
+              <span class="desc">
+                {{ i.description }}
+                @for (t of i.tags; track t) { <span class="tag">{{ short(t) }}</span> }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      @if (menu()) { <p class="muted">Nothing on the menu matches that filter today.</p> }
+    }
+  </div>
+  <p class="key muted">V vegetarian, VG vegan, GF gluten free. Tell us about allergies when you order.</p>
+</main>
+<app-public-footer [name]="menu()?.restaurantName ?? ''" />

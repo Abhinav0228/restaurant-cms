@@ -1,0 +1,21 @@
+.ticket { position: relative; background: var(--paper); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px 12px;
+  display: grid; gap: 10px; }
+/* perforated top edge, like a printed kitchen ticket */
+.ticket::before { content: ''; position: absolute; left: 14px; right: 14px; top: -1.5px; height: 1.5px;
+  background: repeating-linear-gradient(90deg, var(--cream) 0 6px, transparent 6px 12px); }
+.ticket.attn { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent) inset; }
+.ticket.done { opacity: .72; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.id { display: grid; line-height: 1.15; }
+.id strong { font-size: var(--t-lg); font-weight: 720; }
+.where { font-size: var(--t-sm); color: var(--ink-2); }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+li { display: grid; grid-template-columns: 30px 1fr auto; gap: 6px; align-items: baseline; }
+.q { font-weight: 700; }
+.n small { display: block; color: var(--ink-3); font-size: var(--t-xs); }
+.n .note { color: var(--ink-2); font-style: italic; }
+.order-note { font-size: var(--t-sm); padding: 8px 10px; border-radius: 8px; background: var(--hatch); }
+footer { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1.5px dashed var(--line); font-size: var(--t-sm); }
+footer span { display: inline-flex; align-items: center; gap: 4px; }
+.actions { display: flex; gap: 6px; }
+.actions .btn:first-child { flex: 1; }

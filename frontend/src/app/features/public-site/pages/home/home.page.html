@@ -1,0 +1,55 @@
+<app-public-header [name]="name()" />
+@if (notFound()) {
+  <section class="missing">
+    <h1>We couldn't find this restaurant</h1>
+    <p>Check the link, or ask the restaurant for their website address.</p>
+  </section>
+}
+<main [hidden]="notFound()">
+  <section class="hero">
+    <h1 class="name">{{ name() }}</h1>
+    <div class="under">
+      <p class="lede">@if (menu()?.tagline) { {{ menu()!.tagline }}. }
+        @if (info()?.openingHours) { Open {{ lower(info()!.openingHours!) }}. }</p>
+      <div class="ctas">
+        <a [routerLink]="tenant.link('reserve')" class="btn btn-primary btn-lg">Book a table</a>
+        <a [routerLink]="tenant.link('menu')" class="btn btn-lg">See the menu</a>
+      </div>
+    </div>
+  </section>
+
+  @if (picks().length) {
+    <section class="board" aria-labelledby="board-title">
+      <h2 id="board-title">From the kitchen</h2>
+      <ul>
+        @for (i of picks(); track i.id) {
+          <li>
+            <span class="item">{{ i.name }}</span>
+            <span class="leader" aria-hidden="true"></span>
+            <span class="num price">{{ i.price | money: menu()!.currency }}</span>
+            @if (i.description) { <span class="desc">{{ i.description }}</span> }
+          </li>
+        }
+      </ul>
+      <a [routerLink]="tenant.link('menu')" class="more">The full menu</a>
+    </section>
+  }
+
+  @if (menu()?.liveOffers?.length) {
+    @let o = menu()!.liveOffers[0];
+    <section class="offer">
+      <p class="num big">{{ o.discountPercent }}% off</p>
+      <div>
+        <h3>{{ o.title }}</h3>
+        <p class="muted">{{ o.description ?? 'Applied automatically to your bill.' }}</p>
+      </div>
+    </section>
+  }
+
+  <section class="visit">
+    <div><h3>Find us</h3><p>{{ info()?.address ?? '' }}</p></div>
+    <div><h3>Hours</h3><p>{{ info()?.openingHours ?? '' }}</p></div>
+    <div><h3>Call</h3><p>@if (info()?.phone) { <a [href]="'tel:' + info()!.phone">{{ info()!.phone }}</a> }</p></div>
+  </section>
+</main>
+<app-public-footer [name]="name()" />

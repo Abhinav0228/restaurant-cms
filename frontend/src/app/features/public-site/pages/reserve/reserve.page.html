@@ -1,0 +1,42 @@
+<app-public-header />
+<main>
+  @if (done(); as r) {
+    <section class="done">
+      <h1>Request sent</h1>
+      <p class="lede">We'll confirm your table for {{ r.partySize }} on {{ when(r.reservedFor) }} by phone. You'll get a reminder two hours before.</p>
+      <a [routerLink]="tenant.link('menu')" class="btn btn-lg">Look at the menu</a>
+    </section>
+  } @else {
+    <h1>Book a table</h1>
+    <form (ngSubmit)="submit()" #f="ngForm">
+      <fieldset>
+        <legend>How many?</legend>
+        <div class="sizes">
+          @for (n of sizes; track n) {
+            <button type="button" class="size" [attr.aria-pressed]="party === n" (click)="party = n">{{ n }}{{ n === 8 ? '+' : '' }}</button>
+          }
+        </div>
+      </fieldset>
+      <label class="field"><span>Date</span>
+        <input type="date" name="date" [(ngModel)]="date" [min]="today" required />
+      </label>
+      <fieldset>
+        <legend>Time</legend>
+        <div class="slots">
+          @for (s of slots; track s) {
+            <button type="button" class="slot num" [attr.aria-pressed]="time === s" (click)="time = s">{{ s }}</button>
+          }
+        </div>
+      </fieldset>
+      <div class="form-grid">
+        <label class="field"><span>Name</span><input name="name" [(ngModel)]="name" required autocomplete="name" /></label>
+        <label class="field"><span>Phone</span><input name="phone" type="tel" [(ngModel)]="phone" required autocomplete="tel" /></label>
+      </div>
+      <label class="field"><span>Email <small>(optional)</small></span><input name="email" type="email" [(ngModel)]="email" autocomplete="email" /></label>
+      <label class="field"><span>Anything we should know?</span><textarea name="notes" [(ngModel)]="notes" maxlength="500" placeholder="A birthday, a high chair, an allergy"></textarea></label>
+      @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+      <button class="btn btn-primary btn-lg" [disabled]="busy() || !f.valid || !time">Request a table for {{ party }}</button>
+    </form>
+  }
+</main>
+<app-public-footer />

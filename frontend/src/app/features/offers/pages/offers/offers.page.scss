@@ -1,0 +1,7 @@
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.offer { display: grid; gap: 12px; padding: 18px; border-radius: 18px; background: var(--paper); border: 1.5px solid var(--line); }
+.offer.live { border-color: var(--ink); }
+.pct { font-size: var(--t-4xl); font-weight: 780; letter-spacing: -0.05em; line-height: .9; }
+.pct span { font-size: var(--t-lg); letter-spacing: -0.01em; font-weight: 600; margin-left: 4px; }
+.when { font-size: var(--t-sm); margin-top: 6px; }
+.foot { display: flex; justify-content: space-between; align-items: center; }

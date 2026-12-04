@@ -1,0 +1,72 @@
+<div class="shell">
+  <aside class="rail no-print" aria-label="Staff navigation">
+    <a class="brand" routerLink="/admin">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand-name">{{ settings.value()?.name ?? auth.tenant()?.name }}</span>
+    </a>
+    <nav>
+      @for (item of nav(); track item.path) {
+        <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!item.exact }">
+          <app-icon [name]="item.icon" />
+          <span class="label">{{ item.label }}</span>
+          @if (item.badge && item.badge() > 0) {
+            <span class="badge num" [attr.aria-label]="item.badge() + ' need attention'">{{ item.badge() }}</span>
+          }
+        </a>
+      }
+    </nav>
+    <div class="rail-foot">
+      <span class="live" [class.off]="!realtime.connected()" [title]="realtime.connected() ? 'Live updates on' : 'Reconnecting…'">
+        <i></i>{{ realtime.connected() ? 'Live' : 'Offline' }}
+      </span>
+      <a class="btn btn-quiet btn-sm" [routerLink]="guestSite()" target="_blank" title="Open your guest website">Guest site</a>
+      <app-theme-toggle />
+      @if (isMock) {
+        <button class="btn btn-quiet btn-sm" (click)="resetDemo()" title="Restore the demo data">Reset demo</button>
+      }
+      <div class="who">
+        <strong>{{ auth.user()?.fullName }}</strong>
+        <span class="muted">{{ auth.role() }}</span>
+      </div>
+      <button class="icon-btn" (click)="auth.logout()" aria-label="Sign out" title="Sign out"><app-icon name="logout" /></button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="mobile-bar no-print">
+      <span class="mark" aria-hidden="true"></span>
+      <strong>{{ settings.value()?.name ?? auth.tenant()?.name }}</strong>
+      <span class="live" [class.off]="!realtime.connected()"><i></i>{{ realtime.connected() ? 'Live' : 'Offline' }}</span>
+    </header>
+    <router-outlet />
+  </main>
+
+  <nav class="tabbar no-print" aria-label="Staff navigation">
+    @for (item of nav().slice(0, 5); track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!item.exact }">
+        <span class="ic">
+          <app-icon [name]="item.icon" [size]="22" />
+          @if (item.badge && item.badge() > 0) { <span class="dot"></span> }
+        </span>
+        <span>{{ item.label }}</span>
+      </a>
+    }
+    @if (nav().length > 5) {
+      <button (click)="moreOpen.set(!moreOpen())" [attr.aria-expanded]="moreOpen()"><span class="ic"><app-icon name="more" [size]="22" /></span><span>More</span></button>
+    }
+  </nav>
+
+  @if (moreOpen()) {
+    <div class="scrim" (click)="moreOpen.set(false)"></div>
+    <div class="more-menu" role="menu">
+      @for (item of nav().slice(5); track item.path) {
+        <a [routerLink]="item.path" (click)="moreOpen.set(false)" role="menuitem"><app-icon [name]="item.icon" />{{ item.label }}</a>
+      }
+      <div class="more-foot">
+        <app-theme-toggle />
+        @if (isMock) { <button class="btn btn-quiet btn-sm" (click)="resetDemo()">Reset demo</button> }
+        <button class="btn btn-sm" (click)="auth.logout()">Sign out</button>
+      </div>
+    </div>
+  }
+</div>

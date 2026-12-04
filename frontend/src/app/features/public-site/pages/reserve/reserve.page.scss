@@ -1,0 +1,10 @@
+main { padding: 24px clamp(16px, 4vw, 48px) 0; max-width: 720px; margin: 0 auto; }
+h1 { font-size: clamp(2.6rem, 8vw, 4.8rem); font-weight: 800; letter-spacing: -0.05em; line-height: .9; margin-bottom: 28px; }
+form { display: grid; gap: 22px; }
+fieldset { border: none; padding: 0; margin: 0; }
+legend { font-weight: 560; font-size: var(--t-sm); margin-bottom: 8px; }
+.sizes, .slots { display: flex; flex-wrap: wrap; gap: 8px; }
+.size, .slot { min-width: 52px; height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line-strong); background: var(--paper); cursor: pointer; font-weight: 600; }
+.size[aria-pressed='true'], .slot[aria-pressed='true'] { background: var(--ink); color: var(--cream); border-color: var(--ink); }
+.done { display: grid; gap: 20px; justify-items: start; padding: 40px 0; }
+.lede { font-size: var(--t-xl); max-width: 34ch; line-height: 1.3; }

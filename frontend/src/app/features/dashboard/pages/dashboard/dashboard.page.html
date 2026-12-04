@@ -1,0 +1,63 @@
+<div class="page">
+  <p class="hello">{{ greeting() }}, {{ firstName() }}.</p>
+  @if (d(); as d) {
+    <h1 class="headline">
+      <span class="num">{{ d.revenueToday | money: cur() }}</span> taken from
+      <span class="num">{{ d.ordersToday }}</span> {{ d.ordersToday === 1 ? 'order' : 'orders' }} today.
+    </h1>
+
+    <dl class="facts">
+      <div><dt>Average bill</dt><dd class="num">{{ d.averageTicket | money: cur() }}</dd></div>
+      <div><dt>Tables seated</dt><dd class="num">{{ d.tablesOccupied }} / {{ d.tablesTotal }}</dd></div>
+      <div><dt>In the kitchen</dt><dd class="num">{{ d.activeOrders }}</dd></div>
+      <div [class.attn]="d.delayedOrders > 0"><dt>Running late</dt><dd class="num">{{ d.delayedOrders }}</dd></div>
+      <div><dt>Bookings today</dt><dd class="num">{{ d.reservationsToday }}</dd></div>
+    </dl>
+
+    <div class="cols">
+      <section>
+        <div class="sec-head">
+          <h2>Waiting on you</h2>
+          <a routerLink="/admin/floor" class="btn btn-sm">Open floor</a>
+        </div>
+        @if (waiting().length) {
+          <div class="tickets">
+            @for (o of waiting(); track o.id) {
+              <app-order-ticket [order]="o" [currency]="cur()" [now]="clock.now()" (advance)="advance(o, $event)" [actions]="true"
+                (cancelOrder)="openFloor(o)" />
+            }
+          </div>
+        } @else {
+          <div class="empty"><p>Nothing needs you right now. New table orders and dishes ready to serve show up here.</p></div>
+        }
+      </section>
+
+      <section>
+        <h2>Last 7 days</h2>
+        <div class="bars" role="img" [attr.aria-label]="'Revenue over the last 7 days, today ' + (d.revenueToday | money: cur())">
+          @for (p of d.last7Days; track p.date; let last = $last) {
+            <div class="bar-col">
+              <span class="bar-val num">{{ short(p.revenue) }}</span>
+              <div class="bar" [class.today]="last" [style.height.%]="pct(p.revenue)"></div>
+              <span class="bar-lbl">{{ last ? 'Today' : day(p.date) }}</span>
+            </div>
+          }
+        </div>
+
+        <h2 style="margin-top:28px">Selling today</h2>
+        @if (d.topItems.length) {
+          <ol class="top">
+            @for (t of d.topItems; track t.name) {
+              <li><span>{{ t.name }}</span><span class="num muted">{{ t.quantity }} sold</span><span class="num">{{ t.revenue | money: cur() }}</span></li>
+            }
+          </ol>
+        } @else {
+          <p class="muted">No sales yet today.</p>
+        }
+      </section>
+    </div>
+  } @else {
+    <div class="skeleton" style="height: 64px; max-width: 720px"></div>
+    <div class="skeleton" style="height: 240px; margin-top: 24px"></div>
+  }
+</div>
