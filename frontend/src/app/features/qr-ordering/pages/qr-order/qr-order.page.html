@@ -30,13 +30,30 @@
       </section>
     }
 
+    <div class="find">
+      <label class="search">
+        <span class="sr-only">Search the menu</span>
+        <app-icon name="search" [size]="18" />
+        <input type="search" placeholder="Search the menu" autocomplete="off" maxlength="60"
+          [value]="query().text" (input)="setText($any($event.target).value)" />
+      </label>
+      <div class="diets" role="group" aria-label="Filter by diet">
+        @for (d of dietFilters; track d.value) {
+          <button class="chip" [class.on]="isOn(d.value)" [attr.aria-pressed]="isOn(d.value)" (click)="toggleDiet(d.value)">{{ d.label }}</button>
+        }
+      </div>
+      @if (searching()) {
+        <p class="result muted" role="status">{{ resultLabel() }} found <button class="link" (click)="clearSearch()">Clear</button></p>
+      }
+    </div>
+
     <nav class="tabs" aria-label="Menu sections">
-      @for (c of menu()!.categories; track c.id) {
+      @for (c of categories(); track c.id) {
         <a [href]="'#cat-' + c.id" (click)="jump($event, c.id)" [class.active]="activeCat() === c.id">{{ c.name }}</a>
       }
     </nav>
 
-    @for (c of menu()!.categories; track c.id) {
+    @for (c of categories(); track c.id) {
       <section class="cat" [id]="'cat-' + c.id">
         <div class="cat-head">
           <h2>{{ c.name }}</h2>
@@ -70,6 +87,9 @@
           }
         </ul>
       </section>
+    }
+    @if (searching() && !categories().length) {
+      <p class="none muted">Nothing matches that. <button class="link" (click)="clearSearch()">Show the full menu</button></p>
     }
     <p class="foot muted">Prices include no service charge. Tax is added at checkout.</p>
   }

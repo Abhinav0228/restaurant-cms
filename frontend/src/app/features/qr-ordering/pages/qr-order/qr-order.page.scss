@@ -43,3 +43,14 @@ li.off .txt { opacity: .55; }
 .placed { position: fixed; z-index: 51; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 32px));
   padding: 28px 24px 20px; display: grid; gap: 12px; justify-items: start; background: var(--cream); animation: fade .2s var(--ease); }
 .tick { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--cream); }
+.find { display: grid; gap: 10px; padding-bottom: 12px; }
+.search { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line-strong);
+  background: var(--paper); color: var(--ink-2); }
+.search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.search input { flex: 1; min-width: 0; padding: 11px 0; border: 0; background: none; color: var(--ink); font: inherit; outline: none; }
+.diets { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.diets .chip { flex: none; cursor: pointer; padding: 6px 12px; font-size: var(--t-sm); background: none; border: 1.5px solid var(--line); border-radius: 999px; color: var(--ink-2); }
+.diets .chip.on { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+.result { font-size: var(--t-sm); }
+.none { padding: 32px 0 8px; }
+.link { background: none; border: 0; padding: 0; margin-left: 6px; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; }
