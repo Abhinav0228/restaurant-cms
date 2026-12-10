@@ -8,6 +8,7 @@ import { Realtime } from '@core/realtime/realtime.service';
 import { SettingsStore } from '@features/settings/data-access/settings.store';
 import { Toasts } from '@core/ui/toasts';
 import { nowSignal } from '@shared/utils/format';
+import { downloadCsv, ordersFileName, ordersToCsv } from '@shared/utils/csv';
 import { Icon } from '@shared/ui/icon/icon';
 import { OrderTicket } from '@shared/ui/order-ticket/order-ticket';
 import { OrderComposer } from '@features/floor/ui/order-composer/order-composer';
@@ -42,16 +43,21 @@ export class OrdersPage implements OnDestroy {
   protected reason = '';
   protected readonly canTakeOrders = computed(() => this.auth.hasRole('Admin', 'Manager', 'Waiter'));
 
-  protected readonly byColumn = computed(() => {
+  /** Today's orders of the chosen type: what the board shows and what an export contains. */
+  private readonly todays = computed(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const filtered = this.orders().filter((o) =>
-      this.type() === 'all' ? true : this.type() === 'takeaway' ? o.type === 'Takeaway' : o.type !== 'Takeaway');
+    return this.orders().filter((o) =>
+      Date.parse(o.placedAt) >= today.getTime() &&
+      (this.type() === 'all' ? true : this.type() === 'takeaway' ? o.type === 'Takeaway' : o.type !== 'Takeaway'));
+  });
+
+  protected readonly byColumn = computed(() => {
+    const filtered = this.todays();
     const result: Record<string, Order[]> = {};
     for (const c of COLUMNS) {
       result[c.key] = filtered
         .filter((o) => c.statuses.includes(o.status))
-        .filter((o) => c.key !== 'done' || Date.parse(o.placedAt) >= today.getTime())
         .sort((a, b) => (c.key === 'done' ? b.placedAt.localeCompare(a.placedAt) : a.placedAt.localeCompare(b.placedAt)));
     }
     return result;
@@ -85,6 +91,15 @@ export class OrdersPage implements OnDestroy {
     } catch (e) {
       this.toasts.error(errorMessage(e));
     }
+  }
+
+  protected readonly canExport = computed(() => this.auth.hasRole('Admin', 'Manager') && this.todays().length > 0);
+
+  /** Downloads today's orders as a spreadsheet, with a totals row, for end-of-day cash-up. */
+  protected exportCsv() {
+    const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    downloadCsv(ordersFileName(), ordersToCsv(this.todays(), time));
+    this.toasts.show(`Exported ${this.todays().length} ${this.todays().length === 1 ? 'order' : 'orders'}`);
   }
 
   protected askCancel(o: Order) {

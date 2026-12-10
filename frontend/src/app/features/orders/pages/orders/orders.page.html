@@ -10,6 +10,9 @@
         <button [attr.aria-pressed]="type() === 'table'" (click)="type.set('table')">Tables</button>
         <button [attr.aria-pressed]="type() === 'takeaway'" (click)="type.set('takeaway')">Takeaway</button>
       </div>
+      @if (canExport()) {
+        <button class="btn btn-quiet" (click)="exportCsv()" title="Download today's orders as CSV"><app-icon name="download" [size]="18" />Export</button>
+      }
       @if (canTakeOrders()) {
         <button class="btn btn-ink" (click)="takeaway.set(true)"><app-icon name="bag" [size]="18" />New takeaway</button>
       }
