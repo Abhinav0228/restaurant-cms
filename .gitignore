@@ -30,3 +30,6 @@ env-check.cmd
 open-in-vscode.cmd
 reset-postgres-password.cmd
 reset-postgres-password.ps1
+
+# Launch videos made with /brag
+brag-output/
