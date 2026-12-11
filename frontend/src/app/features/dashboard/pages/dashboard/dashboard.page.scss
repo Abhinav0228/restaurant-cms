@@ -29,3 +29,12 @@ h2 { font-size: var(--t-lg); margin-bottom: 14px; }
 .bars.dense .bar { border-radius: 4px 4px 1px 1px; }
 .bars.dense .bar-col { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .bars.dense .bar-lbl { white-space: nowrap; font-size: 0.7rem; justify-self: end; }
+.arrivals { list-style: none; padding: 0; margin: 0; }
+.arrivals li { display: grid; grid-template-columns: 76px 1fr auto auto; gap: 4px 14px; align-items: center; padding: 12px 0; border-bottom: 1.5px dashed var(--line); }
+.arrivals time { font-weight: 720; }
+.arrivals .who { display: grid; min-width: 0; }
+.arrivals .note { font-size: var(--t-sm); font-style: italic; color: var(--ink-2); }
+.arrivals .when { display: grid; justify-items: end; gap: 2px; font-size: var(--t-sm); color: var(--ink-2); }
+.arrivals .soon .when .num { color: var(--ink); font-weight: 680; }
+.arrivals .soon time { text-decoration: underline 3px var(--accent); text-underline-offset: 4px; }
+.arrivals .overdue .when .num { color: var(--accent); font-weight: 720; }

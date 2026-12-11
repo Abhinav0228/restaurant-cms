@@ -53,6 +53,33 @@
         } @else {
           <div class="empty"><p>Nothing needs you right now. New table orders and dishes ready to serve show up here.</p></div>
         }
+
+        <div class="sec-head" style="margin-top:28px">
+          <h2>Arriving today</h2>
+          <a routerLink="/admin/reservations" class="btn btn-sm">All bookings</a>
+        </div>
+        @if (arriving().length) {
+          <ol class="arrivals">
+            @for (a of arriving(); track a.booking.id) {
+              @let r = a.booking;
+              <li [class.soon]="a.soon" [class.overdue]="a.overdue">
+                <time class="num" [attr.datetime]="r.reservedFor">{{ time(r.reservedFor) }}</time>
+                <div class="who">
+                  <strong>{{ r.guestName }}</strong>
+                  <span class="muted">{{ r.partySize }} {{ r.partySize === 1 ? 'guest' : 'guests' }}{{ r.tableLabel ? ', ' + r.tableLabel : '' }}</span>
+                  @if (r.notes) { <span class="note">{{ r.notes }}</span> }
+                </div>
+                <div class="when">
+                  <span class="num">{{ when(a.minutesAway) }}</span>
+                  @if (a.unconfirmed) { <span class="chip chip-attn">Needs confirming</span> }
+                </div>
+                <a class="btn btn-quiet btn-sm" [href]="tel(r.phone)" [attr.aria-label]="'Call ' + r.guestName + ' on ' + r.phone">Call</a>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="muted">No more guests booked for today.</p>
+        }
       </section>
 
       <section>
