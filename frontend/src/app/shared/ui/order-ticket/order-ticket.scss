@@ -19,3 +19,11 @@ footer { display: flex; justify-content: space-between; align-items: center; pad
 footer span { display: inline-flex; align-items: center; gap: 4px; }
 .actions { display: flex; gap: 6px; }
 .actions .btn:first-child { flex: 1; }
+/* kitchen clock: a thin bar that fills towards the allowed time, hatched when close, solid accent when overdue */
+.clock { height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; margin: -2px 0 -4px; }
+.clock i { display: block; height: 100%; border-radius: inherit; background: var(--line-strong); transition: width .6s var(--ease); }
+.clock.c-warn i { background: repeating-linear-gradient(135deg, var(--accent) 0 5px, var(--accent-soft) 5px 9px); }
+.clock.c-late i { background: var(--accent); }
+.timer { color: var(--ink-3); }
+.timer.t-warn { color: var(--ink); font-weight: 650; }
+.timer.t-late { color: var(--accent); font-weight: 720; }

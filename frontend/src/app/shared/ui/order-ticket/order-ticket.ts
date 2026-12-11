@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { Order, OrderStatus } from '@shared/models';
 import { ElapsedPipe, MoneyPipe } from '@shared/pipes';
 import { Icon } from '@shared/ui/icon/icon';
+import { ticketTimer } from '@shared/utils/ticket-timer';
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   Pending: 'New',
@@ -52,6 +53,8 @@ export class OrderTicket {
     return o.status === 'Pending' || o.status === 'Ready' || (o.isDelayed && this.isActive());
   });
   protected readonly label = computed(() => STATUS_LABEL[this.order().status]);
+  /** Live clock against the prep time, or against time on the pass once the food is ready. */
+  protected readonly timer = computed(() => ticketTimer(this.order(), this.now()));
   protected readonly where = computed(() => {
     const o = this.order();
     if (!this.showTable()) return o.type === 'QrDineIn' ? 'Ordered from table' : 'Taken by staff';

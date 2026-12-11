@@ -9,6 +9,7 @@ import { SettingsStore } from '@features/settings/data-access/settings.store';
 import { Toasts } from '@core/ui/toasts';
 import { nowSignal } from '@shared/utils/format';
 import { downloadCsv, ordersFileName, ordersToCsv } from '@shared/utils/csv';
+import { byUrgency } from '@shared/utils/ticket-timer';
 import { Icon } from '@shared/ui/icon/icon';
 import { OrderTicket } from '@shared/ui/order-ticket/order-ticket';
 import { OrderComposer } from '@features/floor/ui/order-composer/order-composer';
@@ -54,11 +55,14 @@ export class OrdersPage implements OnDestroy {
 
   protected readonly byColumn = computed(() => {
     const filtered = this.todays();
+    const now = this.clock.now();
     const result: Record<string, Order[]> = {};
     for (const c of COLUMNS) {
-      result[c.key] = filtered
-        .filter((o) => c.statuses.includes(o.status))
-        .sort((a, b) => (c.key === 'done' ? b.placedAt.localeCompare(a.placedAt) : a.placedAt.localeCompare(b.placedAt)));
+      const inColumn = filtered.filter((o) => c.statuses.includes(o.status));
+      // Live columns put the most overdue ticket on top; the served column reads newest first.
+      result[c.key] = c.key === 'done'
+        ? inColumn.sort((a, b) => b.placedAt.localeCompare(a.placedAt))
+        : byUrgency(inColumn, now);
     }
     return result;
   });
