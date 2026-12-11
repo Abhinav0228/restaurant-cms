@@ -33,6 +33,9 @@ public sealed partial class Tenant : Entity
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")]
     private static partial Regex SlugPattern();
 
+    /// <summary>True when the text could be a restaurant address (lower-case it first).</summary>
+    public static bool IsValidSlug(string slug) => SlugPattern().IsMatch(slug);
+
     /// <summary>Slugs that would clash with app routes.</summary>
     private static readonly HashSet<string> Reserved = ["admin", "api", "login", "platform", "hubs", "hangfire", "health", "www", "app"];
 

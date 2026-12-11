@@ -41,6 +41,8 @@ public sealed class JwtOptions
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
+        // Only the algorithm we sign with; never let a token choose its own (e.g. "none" or an RSA/HMAC confusion).
+        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
         NameClaimType = Claims.Name,
         RoleClaimType = Claims.Role,
         ClockSkew = TimeSpan.FromMinutes(1)
@@ -56,7 +58,8 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, IClock clock
         var claims = new List<Claim>
         {
             new(Claims.UserId, user.Id.ToString()),
-            new("email", user.Email),
+            // No email: the token sits in browser storage and URLs, and nothing reads it. jti makes each token unique.
+            new("jti", Guid.NewGuid().ToString("N")),
             new(Claims.Name, user.FullName),
             new(Claims.Role, user.Role.ToString())
         };

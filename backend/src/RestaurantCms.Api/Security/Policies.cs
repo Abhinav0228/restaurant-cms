@@ -10,7 +10,12 @@ public static class Policies
     public const string Manager = "manager";
     public const string Admin = "admin";
     public const string PlatformAdmin = "platform-admin";
+    /// <summary>Guest reads (menu, table status): generous, per restaurant + client IP.</summary>
     public const string PublicRateLimit = "public";
+    /// <summary>Guest writes (QR orders, reservations): tight, per restaurant + client IP.</summary>
+    public const string PublicWriteRateLimit = "public-write";
+    /// <summary>Sign-in attempts per client IP (per-account lockout is in LoginThrottle).</summary>
+    public const string LoginRateLimit = "login";
 
     public static void Configure(Microsoft.AspNetCore.Authorization.AuthorizationBuilder auth) => auth
         .AddPolicy(TenantStaff, p => p.RequireClaim(Claims.TenantId).RequireRole("Admin", "Manager", "Waiter", "Kitchen"))

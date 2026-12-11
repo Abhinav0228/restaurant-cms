@@ -28,8 +28,10 @@ public static class Login
             if (string.IsNullOrWhiteSpace(command.Email) || string.IsNullOrWhiteSpace(command.Password))
                 return Error.Unauthorized("Email and password are required.");
             var user = await staff.FindForSignInAsync(command.Email.Trim().ToLowerInvariant(), ct);
-            // Same message for unknown user and wrong password: don't reveal which emails exist.
-            if (user is null || !user.IsActive || !hasher.Verify(user.PasswordHash, command.Password))
+            // Same message and the same (slow) hash check for unknown, inactive and wrong-password sign-ins,
+            // so neither the reply nor its timing reveals which emails have accounts.
+            var passwordOk = hasher.Verify(user?.PasswordHash ?? DummyHash(hasher), command.Password);
+            if (user is null || !user.IsActive || !passwordOk)
                 return Error.Unauthorized("Invalid email or password.");
 
             var tenant = user.TenantId is { } tid ? await tenants.GetAsync(tid, ct) : null;
@@ -39,6 +41,12 @@ public static class Login
             var (token, expires) = tokens.CreateToken(user, tenant);
             return new LoginResponse(token, expires, user.ToDto(), tenant is null ? null : new TenantSummary(tenant.Id, tenant.Slug, tenant.Name));
         }
+
+        private static string? dummyHash;
+
+        /// <summary>A real hash of a random password, made once, to verify against when there is no user.</summary>
+        private static string DummyHash(IPasswordHasher hasher) =>
+            dummyHash ??= hasher.Hash(Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24)));
     }
 }
 
@@ -78,7 +86,9 @@ public static class CreateStaff
             if (limits is not null && await staff.CountForTenantAsync(ct) >= limits.MaxStaff)
                 return Error.Conflict("Plan.StaffLimit", $"Your plan allows {limits.MaxStaff} staff accounts. Upgrade to add more.");
             if (await staff.EmailExistsAsync(command.Email.Trim().ToLowerInvariant(), ct))
-                return Error.Conflict("Staff.Duplicate", "Someone with this email already has an account.");
+                // Emails are unique across the whole platform. Don't confirm to one restaurant that an
+                // address has an account elsewhere (or is the platform admin's).
+                return Error.Conflict("Staff.Duplicate", "This email can't be used for a new account. Try another one.");
 
             var user = StaffUser.Create(tenant.TenantId, command.Email, command.FullName, command.Role, hasher.Hash(command.Password));
             staff.Add(user);

@@ -26,6 +26,6 @@ public sealed class ReservationEndpoints : IEndpointModule
 
         routes.Public.MapPost("/reservations", async (ReservationFields body, ICommandHandler<CreateReservation.Command, ReservationDto> h, CancellationToken ct) =>
             (await h.Handle(new CreateReservation.Command(body), ct)).ToCreated(r => $"/api/v1/reservations/{r.Id}"))
-            .WithTags("Public");
+            .WithTags("Public").RequireRateLimiting(Policies.PublicWriteRateLimit);
     }
 }

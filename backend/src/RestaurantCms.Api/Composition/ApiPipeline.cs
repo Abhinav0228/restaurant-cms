@@ -26,16 +26,18 @@ public static class ApiPipeline
         await seeder.BootstrapPlatformAdminAsync();
         RecurringJobs.Register(app.Services.GetRequiredService<IRecurringJobManager>());
 
+        app.UseForwardedHeaders(); // first: everything after sees the real client IP and scheme
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         if (!app.Environment.IsDevelopment()) app.UseHsts();
+        app.UseMiddleware<SecurityHeadersMiddleware>();
 
         app.UseRouting();
+        app.UseRateLimiter(); // before tenant lookup, so floods of made-up slugs are throttled before they hit the database
         app.UseCors();
         app.UseAuthentication();
         app.UseMiddleware<TenantResolutionMiddleware>(); // needs route values + the signed-in user
         app.UseAuthorization();
-        app.UseRateLimiter();
         app.UseOutputCache();
 
         // The API map (including /platform routes) is only published where developers need it.

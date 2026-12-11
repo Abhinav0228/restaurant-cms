@@ -33,6 +33,6 @@ public sealed class OrderEndpoints : IEndpointModule
 
         routes.Public.MapPost("/tables/{code}/orders", async (string code, GuestOrderRequest body, ICommandHandler<PlaceQrOrder.Command, OrderDto> h, CancellationToken ct) =>
             (await h.Handle(new PlaceQrOrder.Command(code, body.CustomerName, body.Notes, body.Lines), ct)).ToCreated(o => $"/api/v1/orders/{o.Id}"))
-            .WithTags("Public");
+            .WithTags("Public").RequireRateLimiting(Policies.PublicWriteRateLimit);
     }
 }

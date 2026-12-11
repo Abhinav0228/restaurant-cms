@@ -19,13 +19,18 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext http, ITenantContextSetter setter, ITenantRepository tenants, IMemoryCache cache)
     {
-        if (http.GetRouteValue(EndpointModuleExtensions.TenantRouteKey) is string slug)
+        if (http.GetRouteValue(EndpointModuleExtensions.TenantRouteKey) is string rawSlug)
         {
-            var tenant = await cache.GetOrCreateAsync(ITenantCacheInvalidator.TenantSlugKey(slug), e =>
+            var slug = rawSlug.ToLowerInvariant();
+            // Malformed addresses can't exist: answer without a database lookup or a cache entry.
+            // Misses aren't cached either, so a restaurant created a moment ago works straight away
+            // and made-up slugs can't fill the cache.
+            Tenant? tenant = null;
+            if (Tenant.IsValidSlug(slug) && !cache.TryGetValue(ITenantCacheInvalidator.TenantSlugKey(slug), out tenant))
             {
-                e.AbsoluteExpirationRelativeToNow = CacheFor;
-                return tenants.GetBySlugAsync(slug, http.RequestAborted);
-            });
+                tenant = await tenants.GetBySlugAsync(slug, http.RequestAborted);
+                if (tenant is not null) cache.Set(ITenantCacheInvalidator.TenantSlugKey(slug), tenant, CacheFor);
+            }
             if (tenant is null || !tenant.IsActive)
             {
                 await Results.Problem(title: "This restaurant could not be found.", statusCode: StatusCodes.Status404NotFound).ExecuteAsync(http);
