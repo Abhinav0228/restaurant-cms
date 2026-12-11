@@ -5,6 +5,8 @@
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Lets the versions below also lift transitive packages (e.g. security fixes). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
     <!-- Abstractions used by the Application layer -->
@@ -22,6 +24,8 @@
     <PackageVersion Include="Hangfire.PostgreSql" Version="1.20.13" />
     <!-- Hangfire depends on Newtonsoft.Json >= 11.0.1; lift it past the 11.x security advisory. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- Pulled in by JwtBearer/Npgsql; 10.0.0-10.0.15 have a DoS advisory (GHSA-jhxf-6qff-p2jg). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
     <!-- Observability -->
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
