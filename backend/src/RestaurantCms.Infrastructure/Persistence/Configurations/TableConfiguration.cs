@@ -15,6 +15,8 @@ internal sealed class DiningTableConfiguration : IEntityTypeConfiguration<Dining
         e.Property(x => x.Area).HasMaxLength(40);
         e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+        e.Property(x => x.QrKey).HasMaxLength(32).IsRequired();
+        e.HasIndex(x => new { x.TenantId, x.QrKey }).IsUnique();
         e.HasRowVersion();
     }
 }

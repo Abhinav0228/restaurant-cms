@@ -25,7 +25,7 @@ const ID = '([\\w-]+)';
 /** Small helper so route tables read like the API's endpoint modules. */
 export const route = (
   method: MockRoute['method'], path: string, scope: MockScope, handle: MockRoute['handle'], roles?: string[],
-): MockRoute => ({ method, path: new RegExp(`^${path.replaceAll('{id}', ID).replaceAll('{code}', '([^/]+)')}$`), scope, handle, roles });
+): MockRoute => ({ method, path: new RegExp(`^${path.replaceAll('{id}', ID).replaceAll('{code}', '([^/]+)').replaceAll('{key}', '([^/]+)')}$`), scope, handle, roles });
 
 export const MANAGERS = ['Admin', 'Manager'];
 export const FLOOR = ['Admin', 'Manager', 'Waiter'];

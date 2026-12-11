@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using RestaurantCms.Domain.Common;
 
@@ -7,8 +8,14 @@ public sealed partial class DiningTable : TenantEntity
 {
     private DiningTable() { }
 
-    /// <summary>Short public code used in the QR URL, e.g. "T12" → /t/T12.</summary>
+    /// <summary>Short code staff use to name the table, e.g. "T12". Not a secret.</summary>
     public string Code { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Unguessable key in the table's QR URL (/r/{slug}/t/{key}). Guests can only order at, or see the orders of,
+    /// a table whose key they have, i.e. people who scanned the printed code. Rotate it to retire printed codes.
+    /// </summary>
+    public string QrKey { get; private set; } = NewQrKey();
     public string Label { get; private set; } = string.Empty;
     public int Seats { get; private set; }
     public string Area { get; private set; } = "Indoor";
@@ -17,6 +24,26 @@ public sealed partial class DiningTable : TenantEntity
     public int GridY { get; private set; }
     public bool IsActive { get; private set; } = true;
     public Guid? CurrentSessionId { get; private set; }
+
+    /// <summary>128 random bits as 32 lower-case hex characters.</summary>
+    public static string NewQrKey() => RandomNumberGenerator.GetHexString(32, lowercase: true);
+
+    /// <summary>True when the text has the shape of a QR key, so lookups can skip obvious junk.</summary>
+    public static bool IsQrKeyShape(string? key) => key is { Length: 32 } && key.All(char.IsAsciiHexDigitLower);
+
+    /// <summary>Issues a new QR key; codes printed with the old one stop working.</summary>
+    public void RotateQrKey(DateTimeOffset now)
+    {
+        QrKey = NewQrKey();
+        Touch(now);
+        Changed();
+    }
+
+    /// <summary>
+    /// Records that an order joined the table's current visit. Updating the row means a bill being settled
+    /// at the same moment hits a concurrency conflict instead of closing the visit under the new order.
+    /// </summary>
+    public void RecordOrder(DateTimeOffset now) => Touch(now);
 
     [GeneratedRegex("^[A-Za-z0-9-]{1,12}$")]
     private static partial Regex CodePattern();

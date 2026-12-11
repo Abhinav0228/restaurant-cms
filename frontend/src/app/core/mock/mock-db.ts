@@ -6,6 +6,7 @@ import {
   SaveMenuItem, SaveOffer, SaveTable, Settings, StaffUser, Table, TableDetail, TableSession, Tenant, TenantPlan, UpdateSubscription,
 } from '@shared/models';
 import { storage } from '@core/storage/storage';
+import { demoQrKey, randomQrKey } from './demo-keys';
 import type { RealtimeEvent } from '@core/realtime/realtime.service';
 
 /** Thrown by mock handlers; the interceptor turns it into an HTTP problem response like the real API. */
@@ -181,7 +182,7 @@ export class MockDb {
     const tenant: Tenant = { id: id(), slug, name: body.name.trim(), plan: body.plan, status: 'Active', createdAt: now() };
     this.store.tenants.push(tenant);
     this.store.data[tenant.id] = restaurant({
-      name: tenant.name, tagline: null, currency: (body.currency || 'INR').toUpperCase(), timeZoneId: body.timeZoneId || 'Asia/Kolkata',
+      slug: tenant.slug, name: tenant.name, tagline: null, currency: (body.currency || 'INR').toUpperCase(), timeZoneId: body.timeZoneId || 'Asia/Kolkata',
       palette: 'navy-pink', sample: body.withSampleData, address: null, phone: null, openingHours: null,
     });
     this.addUser(tenant.id, body.ownerEmail, body.ownerName, 'Admin', body.ownerPassword);
@@ -362,7 +363,7 @@ export class MockDb {
     }
     const limit = PLAN_LIMITS[this.tenant.plan].tables;
     if (this.state.tables.length >= limit) throw new MockProblem(409, `Your plan allows ${limit} tables. Upgrade to add more.`, 'Plan.TableLimit');
-    const t: Table = { id: id(), status: 'Free', currentSessionId: null, openOrderCount: 0, runningTotal: 0, seatedAt: null, guests: null, ...fields };
+    const t: Table = { id: id(), qrKey: randomQrKey(), status: 'Free', currentSessionId: null, openOrderCount: 0, runningTotal: 0, seatedAt: null, guests: null, ...fields };
     this.state.tables.push(t);
     return this.commit(() => this.tableDto(t), { type: 'sync' });
   }
@@ -399,8 +400,8 @@ export class MockDb {
     return this.commit(() => this.tableDto(t), { type: 'sync' });
   }
 
-  publicTable(code: string): PublicTable {
-    const t = this.byCode(code);
+  publicTable(key: string): PublicTable {
+    const t = this.byQrKey(key);
     const s = this.state.settings;
     const blocked = !t.isActive ? `${t.label} is not in service.` : t.status === 'Cleaning' ? `${t.label} is being cleaned. Please ask a staff member.` : null;
     return {
@@ -414,9 +415,9 @@ export class MockDb {
     };
   }
 
-  publicTableOrders(code: string): Order[] {
-    const t = this.byCode(code);
-    return t.currentSessionId ? [...this.sessionOrders(t.currentSessionId)].reverse() : [];
+  publicTableOrders(key: string): Order[] {
+    const t = this.byQrKey(key);
+    return t.currentSessionId ? [...this.sessionOrders(t.currentSessionId)].reverse().map(forGuest) : [];
   }
 
   // ---------------- orders ----------------
@@ -435,11 +436,14 @@ export class MockDb {
     return { items: all.slice((page - 1) * pageSize, page * pageSize), page, pageSize, totalCount: all.length, totalPages, hasNext: page < totalPages };
   }
 
-  placeQrOrder(code: string, body: { customerName: string | null; notes: string | null; lines: OrderLine[] }) {
+  placeQrOrder(key: string, body: { customerName: string | null; notes: string | null; lines: OrderLine[] }) {
     if (!this.state.settings.qrOrderingEnabled)
       throw new MockProblem(409, 'Ordering from the table is turned off right now. Please ask a staff member.', 'Qr.Disabled');
-    const t = this.byCode(code);
-    return this.place('QrDineIn', t, 1, body.customerName, body.notes, body.lines, 'Pending');
+    const t = this.byQrKey(key);
+    // Same caps as the API: guests can't be asked who they are.
+    if ((body.lines?.length ?? 0) > 20) throw new MockProblem(400, 'An order from the table can have at most 20 lines. Ask staff for bigger orders.');
+    if (body.lines?.some((l) => l.quantity > 10)) throw new MockProblem(400, 'Order at most 10 of each item from the table.');
+    return forGuest(this.place('QrDineIn', t, 1, body.customerName, body.notes, body.lines, 'Pending'));
   }
 
   placeStaffOrder(body: { type: OrderType; tableId: string | null; customerName: string | null; notes: string | null; lines: OrderLine[]; guests?: number | null }) {
@@ -757,10 +761,16 @@ export class MockDb {
     return this.offers().filter((o) => o.isLive);
   }
 
-  private byCode(code: string) {
-    const t = this.state.tables.find((x) => x.code === code.trim().toUpperCase());
-    if (!t) throw new MockProblem(404, `Table '${code}' was not found.`, 'Table.NotFound');
+  private byQrKey(key: string) {
+    const t = this.state.tables.find((x) => x.qrKey === key.trim().toLowerCase());
+    if (!t) throw new MockProblem(404, "This QR code isn't valid any more. Please ask a member of staff.", 'Table.NotFound');
     return t;
+  }
+
+  rotateQrKey(tableId: string): Table {
+    const t = this.find(this.state.tables, tableId, 'Table');
+    t.qrKey = randomQrKey();
+    return this.commit(() => this.tableDto(t), { type: 'sync' });
   }
 
   private find<T extends { id: string }>(list: T[], key: string, what: string): T {
@@ -785,7 +795,11 @@ export class MockDb {
     const raw = storage.get(KEY);
     if (raw) {
       try {
-        return JSON.parse(raw) as Store;
+        const store = JSON.parse(raw) as Store;
+        // Demo data saved before tables had QR keys: give them the same keys a fresh demo would.
+        for (const tenant of store.tenants)
+          for (const t of store.data[tenant.id]?.tables ?? []) t.qrKey ??= demoQrKey(tenant.slug, t.code);
+        return store;
       } catch {
         /* fall through to seed */
       }
@@ -812,12 +826,12 @@ export class MockDb {
       ],
       data: {
         [ember.id]: restaurant({
-          name: 'Ember & Oak', tagline: 'Wood-fired kitchen and coffee bar', currency: 'INR', timeZoneId: 'Asia/Kolkata',
+          slug: ember.slug, name: 'Ember & Oak', tagline: 'Wood-fired kitchen and coffee bar', currency: 'INR', timeZoneId: 'Asia/Kolkata',
           address: '14 Lavelle Road, Bengaluru', phone: '+91 80 4000 1234', openingHours: 'Daily 7:00 am – 11:00 pm',
           palette: 'navy-pink', sample: true,
         }),
         [blue.id]: restaurant({
-          name: 'Blue Door Café', tagline: 'Neighbourhood coffee and brunch', currency: 'INR', timeZoneId: 'Asia/Kolkata',
+          slug: blue.slug, name: 'Blue Door Café', tagline: 'Neighbourhood coffee and brunch', currency: 'INR', timeZoneId: 'Asia/Kolkata',
           address: '3 Carter Road, Mumbai', phone: '+91 22 4000 5678', openingHours: 'Daily 8:00 am – 6:00 pm',
           palette: 'charcoal-blue', sample: true, tableCount: 6,
         }),
@@ -827,6 +841,7 @@ export class MockDb {
 }
 
 interface RestaurantSeed {
+  slug: string;
   name: string;
   tagline: string | null;
   currency: string;
@@ -838,6 +853,11 @@ interface RestaurantSeed {
   /** Start with a sample menu, tables, a booking and an offer. */
   sample: boolean;
   tableCount?: number;
+}
+
+/** What guests may see of an order at their table (mirrors OrderDto.ForGuest on the API). */
+function forGuest(o: Order): Order {
+  return { ...o, customerName: null, notes: null, cancelReason: null, items: o.items.map((i) => ({ ...i, notes: null })) };
 }
 
 function staffDto({ password: _, tenantId: __, ...u }: StaffRecord): StaffUser {
@@ -885,7 +905,7 @@ function restaurant(o: RestaurantSeed): State {
     ];
 
     const table = (code: string, label: string, seats: number, area: string, x: number, y: number): Table =>
-      ({ id: id(), code, label, seats, area, gridX: x, gridY: y, status: 'Free', isActive: true, currentSessionId: null, openOrderCount: 0, runningTotal: 0, seatedAt: null, guests: null });
+      ({ id: id(), code, qrKey: demoQrKey(o.slug, code), label, seats, area, gridX: x, gridY: y, status: 'Free', isActive: true, currentSessionId: null, openOrderCount: 0, runningTotal: 0, seatedAt: null, guests: null });
     const tables = [
       ...Array.from({ length: o.tableCount ?? 8 }, (_, i) => table(`T${i + 1}`, `Table ${i + 1}`, (i + 1) % 3 === 0 ? 6 : (i + 1) % 2 === 0 ? 4 : 2, 'Indoor', i % 4, Math.floor(i / 4))),
       ...Array.from({ length: o.tableCount ? 0 : 4 }, (_, i) => table(`P${i + 1}`, `Patio ${i + 1}`, 4, 'Terrace', i, 0)),

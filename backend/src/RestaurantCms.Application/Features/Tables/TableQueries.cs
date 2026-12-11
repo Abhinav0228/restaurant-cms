@@ -29,14 +29,15 @@ public static class GetTableDetail
 /// <summary>What a guest's phone shows after scanning the table QR code.</summary>
 public static class GetPublicTable
 {
-    public sealed record Query(string Code) : IQuery<PublicTableDto>;
+    /// <param name="Key">The table's QR key from the scanned URL.</param>
+    public sealed record Query(string Key) : IQuery<PublicTableDto>;
 
     internal sealed class Handler(ITableRepository tables, ISettingsRepository settings) : IQueryHandler<Query, PublicTableDto>
     {
         public async Task<Result<PublicTableDto>> Handle(Query query, CancellationToken ct)
         {
-            var table = await tables.GetByCodeAsync(query.Code, ct);
-            if (table is null) return Error.NotFound("Table", query.Code);
+            var table = await tables.GetByQrKeyAsync(query.Key, ct);
+            if (table is null) return TableErrors.UnknownQrKey;
             var s = await settings.GetAsync(ct);
             var canOrder = table.EnsureCanTakeOrder();
             var message = !s.QrOrderingEnabled
@@ -50,16 +51,17 @@ public static class GetPublicTable
 /// <summary>Orders placed at this table during the current visit, for the guest's status list.</summary>
 public static class GetGuestTableOrders
 {
-    public sealed record Query(string Code) : IQuery<IReadOnlyList<OrderDto>>;
+    /// <param name="Key">The table's QR key from the scanned URL.</param>
+    public sealed record Query(string Key) : IQuery<IReadOnlyList<OrderDto>>;
 
     internal sealed class Handler(ITableRepository tables, IOrderRepository orders) : IQueryHandler<Query, IReadOnlyList<OrderDto>>
     {
         public async Task<Result<IReadOnlyList<OrderDto>>> Handle(Query query, CancellationToken ct)
         {
-            var table = await tables.GetByCodeAsync(query.Code, ct);
-            if (table is null) return Error.NotFound("Table", query.Code);
+            var table = await tables.GetByQrKeyAsync(query.Key, ct);
+            if (table is null) return TableErrors.UnknownQrKey;
             if (table.CurrentSessionId is not { } sid) return Array.Empty<OrderDto>();
-            return (await orders.GetBySessionAsync(sid, ct)).OrderByDescending(o => o.PlacedAt).Select(o => o.ToDto()).ToList();
+            return (await orders.GetBySessionAsync(sid, ct)).OrderByDescending(o => o.PlacedAt).Select(o => o.ToDto().ForGuest()).ToList();
         }
     }
 }

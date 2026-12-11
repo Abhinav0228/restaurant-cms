@@ -29,8 +29,9 @@ export class TenantStore {
   }
 
   /** The address printed on a table's QR code. */
-  tableUrl(code: string, slug = this.staffTenant()?.slug ?? this.publicSlug()) {
-    return `${location.origin}/r/${slug}/t/${encodeURIComponent(code)}`;
+  /** The URL printed in a table's QR code. Takes the table's secret QR key, not its short code. */
+  tableUrl(qrKey: string, slug = this.staffTenant()?.slug ?? this.publicSlug()) {
+    return `${location.origin}/r/${slug}/t/${encodeURIComponent(qrKey)}`;
   }
 }
 

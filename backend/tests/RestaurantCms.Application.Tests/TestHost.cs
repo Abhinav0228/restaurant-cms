@@ -150,6 +150,7 @@ public sealed class TestHost : IUnitOfWork, ITenantRepository, IMenuRepository, 
     public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(Tables.Count);
     Task<DiningTable?> ITableRepository.GetAsync(Guid id, CancellationToken ct) => Task.FromResult(Tables.FirstOrDefault(t => t.Id == id));
     public Task<DiningTable?> GetByCodeAsync(string code, CancellationToken ct = default) => Task.FromResult(Tables.FirstOrDefault(t => t.Code == code.Trim().ToUpperInvariant()));
+    public Task<DiningTable?> GetByQrKeyAsync(string key, CancellationToken ct = default) => Task.FromResult(Tables.FirstOrDefault(t => t.QrKey == key.Trim().ToLowerInvariant()));
     public Task<bool> CodeExistsAsync(string code, Guid? exceptId = null, CancellationToken ct = default) =>
         Task.FromResult(Tables.Any(t => t.Code == code.Trim().ToUpperInvariant() && t.Id != exceptId));
     public void Add(DiningTable table) => Tables.Add(table);

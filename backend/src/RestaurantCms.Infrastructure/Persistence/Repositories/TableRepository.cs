@@ -16,6 +16,13 @@ internal sealed class TableRepository(AppDbContext db) : ITableRepository
         return db.Tables.FirstOrDefaultAsync(t => t.Code == normalized, ct);
     }
 
+    public Task<DiningTable?> GetByQrKeyAsync(string key, CancellationToken ct = default)
+    {
+        var normalized = (key ?? "").Trim().ToLowerInvariant();
+        if (!DiningTable.IsQrKeyShape(normalized)) return Task.FromResult<DiningTable?>(null);
+        return db.Tables.FirstOrDefaultAsync(t => t.QrKey == normalized, ct);
+    }
+
     public Task<bool> CodeExistsAsync(string code, Guid? exceptId = null, CancellationToken ct = default)
     {
         var normalized = code.Trim().ToUpperInvariant();

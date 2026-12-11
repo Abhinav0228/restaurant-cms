@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { freshDemo, signIn } from './helpers';
+import { demoQrKey } from '../src/app/core/mock/demo-keys';
+import { freshDemo, qrUrl, signIn } from './helpers';
 
 test.beforeEach(async ({ page }) => freshDemo(page));
 
@@ -37,12 +38,13 @@ test('each restaurant has its own guest site, and unknown addresses say so', asy
 });
 
 test('old QR links without a restaurant still work', async ({ page }) => {
-  await page.goto('/t/T4');
-  await expect(page).toHaveURL(/\/r\/ember-oak\/t\/T4$/);
+  const key = demoQrKey('ember-oak', 'T4');
+  await page.goto(`/t/${key}`);
+  await expect(page).toHaveURL(new RegExp(`/r/ember-oak/t/${key}$`));
 });
 
 test('a QR order shows up only on its own restaurant\'s floor', async ({ page }) => {
-  await page.goto('/r/blue-door/t/T2');
+  await page.goto(qrUrl('blue-door', 'T2'));
   await page.getByRole('button', { name: /^Add / }).first().click();
   await page.getByRole('button', { name: /View order/ }).click();
   await page.getByRole('button', { name: /Place order/ }).click();

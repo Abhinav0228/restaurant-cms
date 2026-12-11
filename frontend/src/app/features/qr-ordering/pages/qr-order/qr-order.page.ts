@@ -28,7 +28,7 @@ export class QrOrderPage implements OnDestroy {
   private readonly qrApi = inject(QrOrderingApi);
   private readonly toasts = inject(Toasts);
 
-  /** Bound from the route: /t/:code */
+  /** Bound from the route: /t/:code. The value is the table's secret QR key. */
   readonly code = input.required<string>();
 
   protected readonly table = signal<PublicTable | null>(null);

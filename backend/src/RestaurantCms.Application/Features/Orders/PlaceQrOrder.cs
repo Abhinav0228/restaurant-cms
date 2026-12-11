@@ -9,14 +9,20 @@ namespace RestaurantCms.Application.Features.Orders;
 /// so staff can accept it, and is linked to the table's current visit.</summary>
 public static class PlaceQrOrder
 {
-    public sealed record Command(string TableCode, string? CustomerName, string? Notes, IReadOnlyList<OrderLine> Lines) : ICommand<OrderDto>;
+    /// <param name="TableKey">The table's QR key from the scanned URL.</param>
+    public sealed record Command(string TableKey, string? CustomerName, string? Notes, IReadOnlyList<OrderLine> Lines) : ICommand<OrderDto>;
+
+    /// <summary>Guests can't be asked who they are, so their orders are capped tighter than staff orders.</summary>
+    public const int MaxLines = 20, MaxQuantity = 10;
 
     internal sealed class Validator : Validator<Command>
     {
         public Validator()
         {
-            Required("tableCode", x => x.TableCode);
+            Required("tableKey", x => x.TableKey);
             Include(x => x.Lines, new OrderLinesRules());
+            Rule("lines", x => x.Lines is null || x.Lines.Count <= MaxLines, $"An order from the table can have at most {MaxLines} lines. Ask staff for bigger orders.");
+            Rule("lines", x => x.Lines is null || x.Lines.All(l => l.Quantity <= MaxQuantity), $"Order at most {MaxQuantity} of each item from the table.");
             MaxLength("customerName", x => x.CustomerName, 80);
             MaxLength("notes", x => x.Notes, 500);
         }
@@ -30,12 +36,12 @@ public static class PlaceQrOrder
             if (!(await settings.GetAsync(ct)).QrOrderingEnabled)
                 return Error.Conflict("Qr.Disabled", "Ordering from the table is turned off right now. Please ask a staff member.");
 
-            var table = await tables.GetByCodeAsync(command.TableCode, ct);
-            if (table is null) return Error.NotFound("Table", command.TableCode);
+            var table = await tables.GetByQrKeyAsync(command.TableKey, ct);
+            if (table is null) return Tables.TableErrors.UnknownQrKey;
 
             var placed = await placement.PlaceAsync(OrderType.QrDineIn, table, 1, command.CustomerName, command.Notes,
                 command.Lines, OrderStatus.Pending, ct);
-            return placed.IsSuccess ? placed.Value.ToDto() : placed.Error!;
+            return placed.IsSuccess ? placed.Value.ToDto().ForGuest() : placed.Error!;
         }
     }
 }

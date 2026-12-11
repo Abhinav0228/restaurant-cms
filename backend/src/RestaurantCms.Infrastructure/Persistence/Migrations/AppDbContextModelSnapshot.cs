@@ -623,6 +623,11 @@ namespace RestaurantCms.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("QrKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<int>("Seats")
                         .HasColumnType("integer");
 
@@ -651,6 +656,9 @@ namespace RestaurantCms.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "QrKey")
                         .IsUnique();
 
                     b.ToTable("dining_tables", (string)null);

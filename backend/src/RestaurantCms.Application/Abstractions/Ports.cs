@@ -53,6 +53,8 @@ public interface ITableRepository
     Task<int> CountAsync(CancellationToken ct = default);
     Task<DiningTable?> GetAsync(Guid id, CancellationToken ct = default);
     Task<DiningTable?> GetByCodeAsync(string code, CancellationToken ct = default);
+    /// <summary>The table whose QR key this is (the only way guests address a table).</summary>
+    Task<DiningTable?> GetByQrKeyAsync(string key, CancellationToken ct = default);
     Task<bool> CodeExistsAsync(string code, Guid? exceptId = null, CancellationToken ct = default);
     void Add(DiningTable table);
     void Remove(DiningTable table);

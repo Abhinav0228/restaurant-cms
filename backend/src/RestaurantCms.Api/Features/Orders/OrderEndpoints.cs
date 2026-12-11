@@ -31,8 +31,8 @@ public sealed class OrderEndpoints : IEndpointModule
         orders.MapPatch("/{id:guid}/status", async (Guid id, ChangeStatusRequest body, ICommandHandler<ChangeOrderStatus.Command, OrderDto> h, CancellationToken ct) =>
             (await h.Handle(new ChangeOrderStatus.Command(id, body.Status, body.Reason), ct)).ToOk());
 
-        routes.Public.MapPost("/tables/{code}/orders", async (string code, GuestOrderRequest body, ICommandHandler<PlaceQrOrder.Command, OrderDto> h, CancellationToken ct) =>
-            (await h.Handle(new PlaceQrOrder.Command(code, body.CustomerName, body.Notes, body.Lines), ct)).ToCreated(o => $"/api/v1/orders/{o.Id}"))
+        routes.Public.MapPost("/tables/{key}/orders", async (string key, GuestOrderRequest body, ICommandHandler<PlaceQrOrder.Command, OrderDto> h, CancellationToken ct) =>
+            (await h.Handle(new PlaceQrOrder.Command(key, body.CustomerName, body.Notes, body.Lines), ct)).ToCreated(o => $"/api/v1/orders/{o.Id}"))
             .WithTags("Public").RequireRateLimiting(Policies.PublicWriteRateLimit);
     }
 }

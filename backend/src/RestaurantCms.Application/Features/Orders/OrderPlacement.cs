@@ -44,7 +44,16 @@ internal sealed class OrderPlacement(
         {
             var canOrder = table.EnsureCanTakeOrder();
             if (canOrder.IsFailure) return canOrder.Error!;
-            if (table.CurrentSessionId is { } sid) session = await tables.GetSessionAsync(sid, ct);
+            if (table.CurrentSessionId is { } sid)
+            {
+                session = await tables.GetSessionAsync(sid, ct);
+                if (session is { IsOpen: false })
+                    return Error.Conflict("Table.SessionClosed", $"The bill for {table.Label} was just settled. Please try again.");
+                // Joining an open visit must still write the table row: if the bill is being settled at the
+                // same moment, one of the two saves then fails the row-version check instead of the order
+                // landing on a visit that's already closed (and never being paid).
+                if (session is not null) table.RecordOrder(now);
+            }
             if (session is null)
             {
                 var opened = table.OpenSession(Math.Max(1, guests), null, now);

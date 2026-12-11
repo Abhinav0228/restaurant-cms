@@ -100,7 +100,10 @@
       @if (error()) { <p class="form-error">{{ error() }}</p> }
     </div>
     <footer>
-      @if (e.id) { <button type="button" class="btn btn-quiet" (click)="deleteTable(e.id)"><app-icon name="trash" [size]="16" />Delete</button> }
+      @if (e.id) {
+        <button type="button" class="btn btn-quiet" (click)="deleteTable(e.id)"><app-icon name="trash" [size]="16" />Delete</button>
+        <button type="button" class="btn btn-quiet" (click)="newQrCode(e.id)" title="The old QR code and any saved links stop working"><app-icon name="qr" [size]="16" />New QR code</button>
+      }
       <span style="flex:1"></span>
       <button class="btn btn-primary">Save table</button>
     </footer>

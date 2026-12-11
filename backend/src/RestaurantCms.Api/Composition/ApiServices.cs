@@ -100,8 +100,9 @@ public static class ApiServices
                 $"{Tenant(ctx)}|{Client(ctx)}",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
             // Sign-in attempts per client IP. LoginThrottle adds a per-account lockout on top.
+            var loginsPerMinute = config.GetValue("RateLimits:LoginsPerMinute", 10);
             o.AddPolicy(Policies.LoginRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
-                Client(ctx), _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+                Client(ctx), _ => new FixedWindowRateLimiterOptions { PermitLimit = loginsPerMinute, Window = TimeSpan.FromMinutes(1) }));
         });
         services.AddSingleton<LoginThrottle>();
 

@@ -1,3 +1,4 @@
+using RestaurantCms.Domain.Common;
 using RestaurantCms.Application.Abstractions;
 using RestaurantCms.Application.Features.Orders;
 using RestaurantCms.Domain;
@@ -6,9 +7,16 @@ using RestaurantCms.Domain.Tables;
 
 namespace RestaurantCms.Application.Features.Tables;
 
+/// <param name="QrKey">Secret part of the table's QR URL. Staff only; never put it in guest-facing DTOs.</param>
 public sealed record TableDto(Guid Id, string Code, string Label, int Seats, string Area, TableStatus Status,
     int GridX, int GridY, bool IsActive, Guid? CurrentSessionId, int OpenOrderCount, decimal RunningTotal,
-    DateTimeOffset? SeatedAt, int? Guests);
+    DateTimeOffset? SeatedAt, int? Guests, string QrKey);
+
+public static class TableErrors
+{
+    public static readonly Error UnknownQrKey =
+        new("Table.NotFound", "This QR code isn't valid any more. Please ask a member of staff.", ErrorType.NotFound);
+}
 
 public sealed record TableSessionDto(Guid Id, Guid TableId, int Guests, string? WaiterName, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt);
 
@@ -28,7 +36,7 @@ public static class TableMapping
     {
         var orders = (sessionOrders ?? []).ToList();
         return new TableDto(t.Id, t.Code, t.Label, t.Seats, t.Area, t.Status, t.GridX, t.GridY, t.IsActive, t.CurrentSessionId,
-            orders.Count(o => o.IsOpen), orders.Where(o => o.CountsTowardsBill).Sum(o => o.Total), session?.OpenedAt, session?.Guests);
+            orders.Count(o => o.IsOpen), orders.Where(o => o.CountsTowardsBill).Sum(o => o.Total), session?.OpenedAt, session?.Guests, t.QrKey);
     }
 
     public static TableSessionDto ToDto(this TableSession s) => new(s.Id, s.TableId, s.Guests, s.WaiterName, s.OpenedAt, s.ClosedAt);

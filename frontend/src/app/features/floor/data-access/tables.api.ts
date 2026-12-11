@@ -11,6 +11,7 @@ export class TablesApi {
   detail = (id: string) => this.api.get<TableDetail>(`/tables/${id}`);
   create = (body: SaveTable) => this.api.post<Table>('/tables', body);
   update = (id: string, body: SaveTable) => this.api.put<Table>(`/tables/${id}`, body);
+  rotateQrKey = (id: string) => this.api.post<Table>(`/tables/${id}/qr-key`);
   remove = (id: string) => this.api.delete(`/tables/${id}`);
 
   seat = (id: string, guests: number, waiterName: string | null) => this.api.post<TableDetail>(`/tables/${id}/seat`, { guests, waiterName });

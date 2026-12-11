@@ -67,7 +67,7 @@ export class SettingsPage implements OnDestroy {
   }
 
   protected url(t: Table) {
-    return this.tenant.tableUrl(t.code);
+    return this.tenant.tableUrl(t.qrKey);
   }
 
   protected async saveSettings() {
@@ -113,6 +113,19 @@ export class SettingsPage implements OnDestroy {
       await this.tablesApi.remove(id);
       this.editing.set(null);
       this.toasts.show('Table deleted');
+      await this.load();
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    }
+  }
+
+  /** Issues a new QR key for the table. Printed codes and saved links with the old one stop working. */
+  protected async newQrCode(id: string) {
+    if (!confirm('Make a new QR code for this table? The printed code and any saved links stop working, so print and replace it.')) return;
+    try {
+      await this.tablesApi.rotateQrKey(id);
+      this.editing.set(null);
+      this.toasts.show('New QR code made. Print and replace the old one.');
       await this.load();
     } catch (e) {
       this.error.set(errorMessage(e));

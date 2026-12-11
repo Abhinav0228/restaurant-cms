@@ -30,4 +30,16 @@ public static class OrderMapping
             o.Subtotal, o.DiscountPercent, o.DiscountAmount, o.ServiceChargeAmount, o.TaxAmount, o.Total,
             o.ExpectedPrepMinutes, o.IsDelayed, o.PlacedAt, o.AcceptedAt, o.PreparingAt, o.ReadyAt, o.ServedAt,
             o.CompletedAt, o.CancelledAt, o.CancelReason);
+
+    /// <summary>
+    /// What a guest's phone may see of an order at their table: what's coming and its status, but not names,
+    /// notes or cancel reasons (anyone at the table, or holding its QR link, can read this list).
+    /// </summary>
+    public static OrderDto ForGuest(this OrderDto o) => o with
+    {
+        CustomerName = null,
+        Notes = null,
+        CancelReason = null,
+        Items = o.Items.Select(i => i with { Notes = null }).ToList()
+    };
 }

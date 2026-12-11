@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { freshDemo, guestOrders, signIn } from './helpers';
+import { freshDemo, guestOrders, qrUrl, signIn } from './helpers';
 
 test.beforeEach(async ({ page }) => freshDemo(page));
 
@@ -46,13 +46,13 @@ test('a guest cannot order sold-out items', async ({ page, context }) => {
   await staff.getByRole('switch', { name: /Mark sold out: Crispy calamari/ }).or(staff.getByLabel(/Mark sold out: Crispy calamari/)).click();
   await expect(staff.getByText('Crispy calamari marked sold out')).toBeVisible();
 
-  await page.goto('/r/ember-oak/t/T4');
+  await page.goto(qrUrl('ember-oak', 'T4'));
   await expect(page.getByRole('button', { name: 'Add Crispy calamari', exact: true })).toHaveCount(0);
   await expect(page.locator('li', { hasText: 'Crispy calamari' })).toContainText('Sold out');
 });
 
 test('required options must be chosen before adding to the order', async ({ page }) => {
-  await page.goto('/r/ember-oak/t/T1');
+  await page.goto(qrUrl('ember-oak', 'T1'));
   await page.getByRole('button', { name: 'Add Flat white', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Flat white' });
   await expect(dialog.getByRole('button', { name: /^Add 1 for/ })).toBeDisabled();
@@ -77,4 +77,9 @@ test('a waiter can take a takeaway order that the kitchen then cooks', async ({ 
   await ticket.getByRole('button', { name: 'Start cooking' }).click();
   await ticket.getByRole('button', { name: 'Ready for pickup' }).click();
   await expect(page.getByText('All caught up')).toBeVisible();
+});
+
+test('a guessed table code does not open a table', async ({ page }) => {
+  await page.goto('/r/ember-oak/t/T4');
+  await expect(page.getByRole('heading', { name: "We couldn't find this table" })).toBeVisible();
 });

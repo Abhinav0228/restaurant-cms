@@ -5,6 +5,8 @@ export type TableStatus = 'Free' | 'Occupied' | 'Reserved' | 'Cleaning';
 export interface Table {
   id: string;
   code: string;
+  /** Secret part of the table's QR URL (staff only). Rotate it to retire printed codes. */
+  qrKey: string;
   label: string;
   seats: number;
   area: string;

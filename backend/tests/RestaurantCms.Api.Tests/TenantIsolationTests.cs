@@ -40,6 +40,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:Demo", "true");
         builder.UseSetting("Seed:Password", Password);
         builder.UseSetting("Hangfire:RunServer", "false");
+        // Every test client shares one address; the tests sign in more often than a person would.
+        builder.UseSetting("RateLimits:LoginsPerMinute", "1000");
     }
 
     public override async ValueTask DisposeAsync()
@@ -98,9 +100,14 @@ public class TenantIsolationTests(ApiFactory factory) : IClassFixture<ApiFactory
         await NewRestaurant("iso-c");
         var guest = factory.CreateClient();
 
-        // The demo restaurant has table T1; the new, empty restaurant must not expose it.
-        Assert.Equal(HttpStatusCode.OK, (await guest.GetAsync("/api/v1/public/ember-oak/tables/T1", TestContext.Current.CancellationToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync("/api/v1/public/iso-c/tables/T1", TestContext.Current.CancellationToken)).StatusCode);
+        // Guests reach the demo restaurant's T1 only through its QR key; another restaurant's URL with the
+        // same key, or the table's guessable code, gets nothing.
+        var admin = await SignInAs("admin@restaurant.local");
+        var floor = await admin.GetFromJsonAsync<JsonElement>("/api/v1/tables", Json, TestContext.Current.CancellationToken);
+        var key = floor.EnumerateArray().Single(t => t.GetProperty("code").GetString() == "T1").GetProperty("qrKey").GetString();
+        Assert.Equal(HttpStatusCode.OK, (await guest.GetAsync($"/api/v1/public/ember-oak/tables/{key}", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync($"/api/v1/public/iso-c/tables/{key}", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync("/api/v1/public/ember-oak/tables/T1", TestContext.Current.CancellationToken)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync("/api/v1/public/no-such-cafe/menu", TestContext.Current.CancellationToken)).StatusCode);
     }
 

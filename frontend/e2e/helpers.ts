@@ -1,4 +1,8 @@
 import { Page, expect } from '@playwright/test';
+import { demoQrKey } from '../src/app/core/mock/demo-keys';
+
+/** The QR URL of a demo table (tables are addressed by their secret QR key, not their code). */
+export const qrUrl = (slug: string, code: string) => `/r/${slug}/t/${demoQrKey(slug, code)}`;
 
 /** Each test starts from fresh demo data (the mock API keeps state in localStorage). */
 export async function freshDemo(page: Page) {
@@ -13,7 +17,7 @@ export async function signIn(page: Page, role: 'Admin' | 'Waiter' | 'Kitchen' | 
 }
 
 export async function guestOrders(page: Page, table: string, items: string[]) {
-  await page.goto(`/r/ember-oak/t/${table}`);
+  await page.goto(qrUrl('ember-oak', table));
   for (const name of items) await page.getByRole('button', { name: `Add ${name}`, exact: true }).click();
   await page.getByRole('button', { name: /View order/ }).click();
   await page.getByRole('button', { name: /Place order/ }).click();

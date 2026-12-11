@@ -152,6 +152,24 @@ public static class SettleTable
     }
 }
 
+/// <summary>Gives the table a new QR key, so printed codes (or links someone saved) stop working.</summary>
+public static class RotateTableQrKey
+{
+    public sealed record Command(Guid TableId) : ICommand<TableDto>;
+
+    internal sealed class Handler(ITableRepository tables, IUnitOfWork uow, IClock clock) : ICommandHandler<Command, TableDto>
+    {
+        public async Task<Result<TableDto>> Handle(Command command, CancellationToken ct)
+        {
+            var table = await tables.GetAsync(command.TableId, ct);
+            if (table is null) return Error.NotFound("Table", command.TableId);
+            table.RotateQrKey(clock.UtcNow);
+            await uow.SaveChangesAsync(ct);
+            return table.ToDto();
+        }
+    }
+}
+
 public static class MarkTableClean
 {
     public sealed record Command(Guid TableId) : ICommand<TableDto>;

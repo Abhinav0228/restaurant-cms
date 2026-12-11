@@ -8,5 +8,6 @@ export const tableRoutes = [
   route('POST', '/tables/{id}/clean', 'staff', (m, _r, db) => db.markClean(m[1]), FLOOR),
   route('POST', '/tables', 'staff', (_m, r, db) => db.saveTable(r.body), MANAGERS),
   route('PUT', '/tables/{id}', 'staff', (m, r, db) => db.saveTable(r.body, m[1]), MANAGERS),
+  route('POST', '/tables/{id}/qr-key', 'staff', (m, _r, db) => db.rotateQrKey(m[1]), MANAGERS),
   route('DELETE', '/tables/{id}', 'staff', (m, _r, db) => db.deleteTable(m[1]), MANAGERS),
 ];

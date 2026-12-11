@@ -36,14 +36,17 @@ public sealed class TableEndpoints : IEndpointModule
         manage.MapPut("/{id:guid}", async (Guid id, TableFields body, ICommandHandler<UpdateTable.Command, TableDto> h, CancellationToken ct) =>
             (await h.Handle(new UpdateTable.Command(id, body), ct)).ToOk());
 
+        manage.MapPost("/{id:guid}/qr-key", async (Guid id, ICommandHandler<RotateTableQrKey.Command, TableDto> h, CancellationToken ct) =>
+            (await h.Handle(new RotateTableQrKey.Command(id), ct)).ToOk());
+
         manage.MapDelete("/{id:guid}", async (Guid id, ICommandHandler<DeleteTable.Command, Application.Abstractions.Unit> h, CancellationToken ct) =>
             (await h.Handle(new DeleteTable.Command(id), ct)).ToNoContent());
 
-        // Guests scanning a table's QR code
-        var guest = routes.Public.MapGroup("/tables/{code}").WithTags("Public");
-        guest.MapGet("", async (string code, IQueryHandler<GetPublicTable.Query, PublicTableDto> h, CancellationToken ct) =>
-            (await h.Handle(new GetPublicTable.Query(code), ct)).ToOk());
-        guest.MapGet("/orders", async (string code, IQueryHandler<GetGuestTableOrders.Query, IReadOnlyList<OrderDto>> h, CancellationToken ct) =>
-            (await h.Handle(new GetGuestTableOrders.Query(code), ct)).ToOk());
+        // Guests scanning a table's QR code. {key} is the table's random QR key, not its short code.
+        var guest = routes.Public.MapGroup("/tables/{key}").WithTags("Public");
+        guest.MapGet("", async (string key, IQueryHandler<GetPublicTable.Query, PublicTableDto> h, CancellationToken ct) =>
+            (await h.Handle(new GetPublicTable.Query(key), ct)).ToOk());
+        guest.MapGet("/orders", async (string key, IQueryHandler<GetGuestTableOrders.Query, IReadOnlyList<OrderDto>> h, CancellationToken ct) =>
+            (await h.Handle(new GetGuestTableOrders.Query(key), ct)).ToOk());
     }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { freshDemo, signIn } from './helpers';
+import { freshDemo, qrUrl, signIn } from './helpers';
 
 test.beforeEach(async ({ page }) => freshDemo(page));
 
@@ -60,5 +60,6 @@ test('table QR codes are generated for every table', async ({ page }) => {
   await page.goto('/admin/settings');
   await page.getByRole('tab', { name: /Tables/ }).click();
   await expect(page.getByAltText('QR code for Table 1')).toBeVisible();
-  await expect(page.getByRole('link', { name: /\/t\/T1$/ })).toBeVisible();
+  // The printed URL carries the table's secret QR key, not its guessable code.
+  await expect(page.getByRole('link', { name: new RegExp(`${qrUrl('ember-oak', 'T1')}$`) })).toBeVisible();
 });

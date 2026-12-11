@@ -40,6 +40,78 @@ public class PipelineTests
 public class OrderingTests
 {
     [Fact]
+    public async Task Guests_cannot_reach_a_table_by_its_code()
+    {
+        var host = new TestHost();
+        var pizza = host.AddItem(host.AddCategory("Mains"), "Pizza", 300);
+        host.AddTable("T1");
+
+        var placed = await host.Send(new PlaceQrOrder.Command("T1", null, null, [new OrderLine(pizza.Id, 1, null, null)]));
+        var shown = await host.Ask(new GetPublicTable.Query("T1"));
+
+        Assert.Equal(ErrorType.NotFound, placed.Error?.Type);
+        Assert.Equal(ErrorType.NotFound, shown.Error?.Type);
+    }
+
+    [Fact]
+    public async Task Guests_see_their_tables_orders_without_names_or_notes()
+    {
+        var host = new TestHost();
+        var pizza = host.AddItem(host.AddCategory("Mains"), "Pizza", 300);
+        var table = host.AddTable("T1");
+        await host.Send(new PlaceQrOrder.Command(table.QrKey, "Asha", "Birthday", [new OrderLine(pizza.Id, 1, null, "no basil")]));
+
+        var orders = await host.Ask(new GetGuestTableOrders.Query(table.QrKey));
+
+        var order = Assert.Single(orders.Value);
+        Assert.Null(order.CustomerName);
+        Assert.Null(order.Notes);
+        Assert.Null(Assert.Single(order.Items).Notes);
+    }
+
+    [Fact]
+    public async Task Orders_from_the_table_are_capped()
+    {
+        var host = new TestHost();
+        var pizza = host.AddItem(host.AddCategory("Mains"), "Pizza", 300);
+        var table = host.AddTable("T1");
+
+        var tooMany = await host.Send(new PlaceQrOrder.Command(table.QrKey, null, null, [new OrderLine(pizza.Id, PlaceQrOrder.MaxQuantity + 1, null, null)]));
+
+        Assert.Equal(ErrorType.Validation, tooMany.Error?.Type);
+    }
+
+    [Fact]
+    public async Task Rotating_the_qr_key_retires_the_old_link()
+    {
+        var host = new TestHost();
+        var table = host.AddTable("T1");
+        var oldKey = table.QrKey;
+
+        var rotated = await host.Send(new RotateTableQrKey.Command(table.Id));
+
+        Assert.True(rotated.IsSuccess, rotated.Error?.Message);
+        Assert.NotEqual(oldKey, rotated.Value.QrKey);
+        Assert.Equal(ErrorType.NotFound, (await host.Ask(new GetPublicTable.Query(oldKey))).Error?.Type);
+        Assert.True((await host.Ask(new GetPublicTable.Query(rotated.Value.QrKey))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task An_order_joining_a_visit_writes_the_table_row()
+    {
+        // Settling and ordering at the same moment must collide on the table's row version.
+        var host = new TestHost();
+        var pizza = host.AddItem(host.AddCategory("Mains"), "Pizza", 300);
+        var table = host.AddTable("T1");
+        await host.Send(new PlaceQrOrder.Command(table.QrKey, null, null, [new OrderLine(pizza.Id, 1, null, null)]));
+        host.UtcNow = host.UtcNow.AddMinutes(5);
+
+        await host.Send(new PlaceQrOrder.Command(table.QrKey, null, null, [new OrderLine(pizza.Id, 1, null, null)]));
+
+        Assert.Equal(host.UtcNow, table.UpdatedAt);
+    }
+
+    [Fact]
     public async Task Qr_order_opens_a_visit_and_shows_on_the_table()
     {
         var host = new TestHost();
@@ -47,7 +119,7 @@ public class OrderingTests
         var pizza = host.AddItem(mains, "Pizza", 300);
         var table = host.AddTable("T4");
 
-        var placed = await host.Send(new PlaceQrOrder.Command("t4", "Asha", null, [new OrderLine(pizza.Id, 2, null, null)]));
+        var placed = await host.Send(new PlaceQrOrder.Command(table.QrKey.ToUpperInvariant(), "Asha", null, [new OrderLine(pizza.Id, 2, null, null)]));
 
         Assert.True(placed.IsSuccess, placed.Error?.Message);
         Assert.Equal(OrderStatus.Pending, placed.Value.Status);
@@ -65,12 +137,12 @@ public class OrderingTests
     {
         var host = new TestHost();
         var pizza = host.AddItem(host.AddCategory("Mains"), "Pizza", 300);
-        host.AddTable("T1");
+        var table = host.AddTable("T1");
         var st = host.Settings;
         st.Update(st.Name, st.Tagline, st.Currency, st.TaxPercent, st.ServiceChargePercent, st.TimeZoneId, st.Address, st.Phone,
             st.OpeningHours, qrOrderingEnabled: false, st.DelayBufferMinutes, host.UtcNow);
 
-        var placed = await host.Send(new PlaceQrOrder.Command("T1", null, null, [new OrderLine(pizza.Id, 1, null, null)]));
+        var placed = await host.Send(new PlaceQrOrder.Command(table.QrKey, null, null, [new OrderLine(pizza.Id, 1, null, null)]));
 
         Assert.True(placed.IsFailure);
         Assert.Equal("Qr.Disabled", placed.Error!.Code);
@@ -80,8 +152,8 @@ public class OrderingTests
     public async Task Unknown_menu_item_is_rejected()
     {
         var host = new TestHost();
-        host.AddTable("T1");
-        var placed = await host.Send(new PlaceQrOrder.Command("T1", null, null, [new OrderLine(Guid.NewGuid(), 1, null, null)]));
+        var table = host.AddTable("T1");
+        var placed = await host.Send(new PlaceQrOrder.Command(table.QrKey, null, null, [new OrderLine(Guid.NewGuid(), 1, null, null)]));
         Assert.True(placed.IsFailure);
     }
 
@@ -90,8 +162,8 @@ public class OrderingTests
     {
         var host = new TestHost();
         var pizza = host.AddItem(host.AddCategory("Mains"), "Pizza", 300);
-        host.AddTable("T1");
-        var placed = await host.Send(new PlaceQrOrder.Command("T1", null, null, [new OrderLine(pizza.Id, 1, null, null)]));
+        var table = host.AddTable("T1");
+        var placed = await host.Send(new PlaceQrOrder.Command(table.QrKey, null, null, [new OrderLine(pizza.Id, 1, null, null)]));
 
         var accepted = await host.Send(new ChangeOrderStatus.Command(placed.Value.Id, OrderStatus.Accepted, null));
 
@@ -104,9 +176,9 @@ public class OrderingTests
     {
         var host = new TestHost();
         var pizza = host.AddItem(host.AddCategory("Mains"), "Pizza", 300);
-        host.AddTable("T1");
+        var table = host.AddTable("T1");
         for (var i = 0; i < 5; i++)
-            await host.Send(new PlaceQrOrder.Command("T1", null, null, [new OrderLine(pizza.Id, 1, null, null)]));
+            await host.Send(new PlaceQrOrder.Command(table.QrKey, null, null, [new OrderLine(pizza.Id, 1, null, null)]));
 
         var page = await host.Ask(new GetOrders.Query(new OrderFilter(), new PageRequest(2, 2)));
 
