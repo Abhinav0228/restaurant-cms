@@ -16,8 +16,14 @@ public static class ApiPipeline
         // Database + jobs
         var seeder = app.Services.GetRequiredService<DbSeeder>();
         await seeder.MigrateAsync();
-        if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Seed:Demo", false))
+        // Demo accounts share a published password, so they must never reach a real deployment.
+        var demoAllowed = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing");
+        var demoAsked = app.Configuration.GetValue("Seed:Demo", false);
+        if (demoAsked && !demoAllowed)
+            throw new InvalidOperationException("Seed:Demo is only allowed in Development or Testing. Use Bootstrap:PlatformAdmin* to create the first admin.");
+        if (app.Environment.IsDevelopment() || demoAsked)
             await seeder.SeedDemoAsync();
+        await seeder.BootstrapPlatformAdminAsync();
         RecurringJobs.Register(app.Services.GetRequiredService<IRecurringJobManager>());
 
         app.UseExceptionHandler();
@@ -32,8 +38,12 @@ public static class ApiPipeline
         app.UseRateLimiter();
         app.UseOutputCache();
 
-        app.MapOpenApi();
-        app.MapScalarApiReference(o => o.WithTitle("Restaurant CMS API"));
+        // The API map (including /platform routes) is only published where developers need it.
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapOpenApi();
+            app.MapScalarApiReference(o => o.WithTitle("Restaurant CMS API"));
+        }
         app.MapHealthChecks("/health");
         app.MapHangfireDashboard("/hangfire", new DashboardOptions
         {

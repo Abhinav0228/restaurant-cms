@@ -30,14 +30,20 @@ The mock hosts two restaurants: **Ember & Oak** (`/r/ember-oak`) and **Blue Door
 docker compose up --build
 ```
 
+Before the first run, copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`, `JWT_KEY` and the first platform admin (`PLATFORM_ADMIN_EMAIL` / `PLATFORM_ADMIN_PASSWORD`, at least 12 characters). Compose won't start without the secrets. `.env` is git-ignored.
+
+The stack runs in **Production** mode: no demo accounts, no API docs. For a local demo with the sample restaurant, add `ASPNETCORE_ENVIRONMENT=Development` to `.env`. Never do that on a machine others can reach.
+
 | What | URL |
 |---|---|
 | Web app | http://localhost:8080 |
-| API docs (Scalar) | http://localhost:5080/scalar/v1 |
-| Hangfire dashboard | http://localhost:5080/hangfire?access_token=… |
-| Health | http://localhost:5080/health |
+| API docs (Scalar, Development only) | http://127.0.0.1:5080/scalar/v1 |
+| Hangfire dashboard | http://127.0.0.1:5080/hangfire?access_token=… |
+| Health | http://127.0.0.1:5080/health |
 
-The Hangfire dashboard opens without sign-in only for loopback requests in Development (`dotnet run`). Behind Docker, sign in as `platform@restaurant.local`, then open `/hangfire?access_token=<token>` once; the token is kept in a cookie after that.
+The API and database are published on 127.0.0.1 only; everyone else reaches the API through nginx. Both containers run as non-root users, and nginx sends a strict Content-Security-Policy and the other security headers.
+
+The Hangfire dashboard opens without sign-in only for loopback requests in Development (`dotnet run`). Behind Docker, sign in as a platform admin, then open `/hangfire?access_token=<token>` once; the token is kept in a cookie after that.
 
 ### Option C: run each part yourself
 
@@ -56,7 +62,9 @@ npm install
 npm start
 ```
 
-In Development (or with `Seed:Demo=true`) the API seeds a platform admin and a demo restaurant, **Ember & Oak** (`/r/ember-oak`), created through the same onboarding use case a real signup uses:
+With the compose database, put its connection string in user-secrets: `dotnet user-secrets set ConnectionStrings:Postgres "Host=localhost;Database=restaurant_cms;Username=restaurant;Password=<POSTGRES_PASSWORD>" --project src/RestaurantCms.Api`.
+
+In Development (and in integration tests, with `Seed:Demo=true`) the API seeds a platform admin and a demo restaurant, **Ember & Oak** (`/r/ember-oak`), created through the same onboarding use case a real signup uses:
 
 | Email | Role |
 |---|---|
@@ -65,7 +73,7 @@ In Development (or with `Seed:Demo=true`) the API seeds a platform admin and a d
 | `waiter@restaurant.local` | Ember & Oak waiter |
 | `kitchen@restaurant.local` | Ember & Oak kitchen |
 
-All of them use the password from `Seed:Password` (`ChangeMe!123` by default). Change it before going live.
+All of them use the password from `Seed:Password` (`ChangeMe!123` by default). The demo seed is refused outside Development and Testing: the API won't start if `Seed:Demo` is set in Production. A real install creates its first platform admin from `Bootstrap:PlatformAdminEmail` and `Bootstrap:PlatformAdminPassword`, which is used only while no platform admin exists and must not be the demo password.
 
 ## Migrations
 
@@ -178,8 +186,10 @@ Table and order states use fill and pattern (outline, solid, dashed, hatched), s
 | `Jwt:Key` | Token signing key (32+ characters; use user-secrets or an environment variable) |
 | `Cors:Origins` | Allowed web origins when the frontend is served separately |
 | `Hangfire:RunServer` | Set `false` on API instances that should not process jobs |
-| `Seed:Demo` | Seed the platform admin and demo restaurant outside Development |
+| `Seed:Demo` | Seed the demo restaurant in the `Testing` environment (always on in Development; refused elsewhere) |
 | `Seed:Password` | Password for the seeded demo accounts |
+| `Bootstrap:PlatformAdminEmail` / `Bootstrap:PlatformAdminPassword` | Create the first platform admin on a fresh install (12+ characters) |
+| `ForwardedHeaders:KnownNetworks` | CIDR ranges of the reverse proxy, whose `X-Forwarded-For`/`-Proto` are trusted |
 
 ## Upgrading to .NET 11
 

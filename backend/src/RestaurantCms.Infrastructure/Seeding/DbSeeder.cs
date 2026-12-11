@@ -25,9 +25,41 @@ public sealed class DbSeeder(IServiceScopeFactory scopes, IConfiguration config,
         else await db.Database.EnsureCreatedAsync(ct);
     }
 
+    /// <summary>The well-known demo password. Never accepted for a real platform admin.</summary>
+    public const string DemoPassword = "ChangeMe!123";
+
+    /// <summary>
+    /// Creates the first platform admin from <c>Bootstrap:PlatformAdminEmail</c> and <c>Bootstrap:PlatformAdminPassword</c>,
+    /// only while no platform admin exists. This is how a production install gets its first account, so it refuses weak
+    /// or demo passwords instead of falling back to a default.
+    /// </summary>
+    public async Task BootstrapPlatformAdminAsync(CancellationToken ct = default)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.Staff.AnyAsync(u => u.Role == StaffRole.PlatformAdmin, ct)) return;
+
+        var email = config["Bootstrap:PlatformAdminEmail"]?.Trim();
+        var password = config["Bootstrap:PlatformAdminPassword"];
+        if (string.IsNullOrEmpty(email))
+        {
+            logger.LogWarning("No platform admin exists yet. Set Bootstrap:PlatformAdminEmail and Bootstrap:PlatformAdminPassword to create one.");
+            return;
+        }
+        if (string.IsNullOrEmpty(password) || password.Length < 12 || password == DemoPassword)
+            throw new InvalidOperationException(
+                "Bootstrap:PlatformAdminPassword must be set to a password of at least 12 characters that isn't the demo password.");
+
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        db.Staff.Add(StaffUser.Create(null, email, "Platform admin", StaffRole.PlatformAdmin, hasher.Hash(password)));
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Created the first platform admin from the Bootstrap settings. Remove the password from configuration now.");
+    }
+
+    /// <summary>Demo data with well-known accounts. The pipeline only calls this in Development and Testing.</summary>
     public async Task SeedDemoAsync(CancellationToken ct = default)
     {
-        var password = config["Seed:Password"] ?? "ChangeMe!123";
+        var password = config["Seed:Password"] ?? DemoPassword;
 
         using (var scope = scopes.CreateScope())
         {

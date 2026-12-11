@@ -1,36 +1,43 @@
-# One command local stack:  docker compose up --build
-#   Web (Angular via nginx) → http://localhost:8080
-#   API (+ Scalar docs, Hangfire dashboard) → http://localhost:5080
+# Full stack:  cp .env.example .env  (fill it in)  then  docker compose up --build
+#   Web (Angular via nginx) -> http://localhost:8080
+#   API, only reachable from this machine -> http://127.0.0.1:5080
+# Secrets come from .env (never committed). Compose refuses to start while a required one is missing.
 services:
   db:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: restaurant_cms
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports: ["5432:5432"]
+      POSTGRES_USER: ${POSTGRES_USER:-restaurant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+    # Loopback only (for running the API outside Docker); never reachable from the network.
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d restaurant_cms"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d restaurant_cms"]
       interval: 5s
       retries: 10
 
   api:
     build: ./backend
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      # Production by default. Set ASPNETCORE_ENVIRONMENT=Development in .env for the local demo data and API docs.
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__Postgres: Host=db;Port=5432;Database=restaurant_cms;Username=postgres;Password=postgres
-      # Change this for anything beyond local use (min 32 chars).
-      Jwt__Key: local-docker-key-change-me-0123456789-abcdef
-      Cors__Origins__0: http://localhost:8080
-    ports: ["5080:8080"]
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=restaurant_cms;Username=${POSTGRES_USER:-restaurant};Password=${POSTGRES_PASSWORD}
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env to at least 32 random characters}
+      Cors__Origins__0: ${WEB_ORIGIN:-http://localhost:8080}
+      # Trust X-Forwarded-* only from the compose network (where nginx runs).
+      ForwardedHeaders__KnownNetworks__0: ${PROXY_NETWORK:-172.16.0.0/12}
+      Bootstrap__PlatformAdminEmail: ${PLATFORM_ADMIN_EMAIL:-}
+      Bootstrap__PlatformAdminPassword: ${PLATFORM_ADMIN_PASSWORD:-}
+    # Loopback only, for API docs and the Hangfire dashboard. Everyone else goes through nginx.
+    ports: ["127.0.0.1:5080:8080"]
     depends_on:
       db: { condition: service_healthy }
 
   web:
     build: ./frontend
-    ports: ["8080:80"]
+    ports: ["8080:8080"]
     depends_on: [api]
 
 volumes:

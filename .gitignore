@@ -33,3 +33,6 @@ reset-postgres-password.ps1
 
 # Launch videos made with /brag
 brag-output/
+
+# Local secrets for docker compose (see .env.example)
+.env

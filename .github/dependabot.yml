@@ -1,0 +1,23 @@
+# Weekly update PRs for dependencies, base images and pinned CI actions. Security fixes arrive as soon as they're published.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule: { interval: weekly }
+    target-branch: develop
+    groups:
+      dotnet: { patterns: ["Microsoft.*", "System.*"] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    target-branch: develop
+    groups:
+      angular: { patterns: ["@angular/*", "@angular-devkit/*"] }
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule: { interval: weekly }
+    target-branch: develop
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    target-branch: develop

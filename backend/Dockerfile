@@ -10,4 +10,6 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
 EXPOSE 8080
+# The aspnet image ships a non-root "app" user; never run the API as root.
+USER $APP_UID
 ENTRYPOINT ["dotnet", "RestaurantCms.Api.dll"]
