@@ -9,4 +9,5 @@ export const adminRoutes = [
   route('GET', '/settings', 'staff', (_m, _r, db) => db.settings()),
   route('PUT', '/settings', 'staff', (_m, r, db) => db.updateSettings(r.body), MANAGERS),
   route('GET', '/dashboard', 'staff', (_m, _r, db) => db.dashboard()),
+  route('GET', '/dashboard/sales', 'staff', (_m, r, db) => db.salesRange(Number(r.params.get('days') ?? 7))),
 ];

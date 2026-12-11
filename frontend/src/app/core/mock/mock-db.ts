@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Subject } from 'rxjs';
 import {
-  Bill, Category, CreateReservation, CreateStaffUser, CreateTenant, Dashboard, LoginResponse, MenuItem, ModifierGroup, Offer, Order,
+  Bill, Category, CreateReservation, CreateStaffUser, CreateTenant, Dashboard, LoginResponse, SalesRange, MenuItem, ModifierGroup, Offer, Order,
   OrderItem, OrderLine, OrderStatus, OrderType, PagedResult, PublicMenu, PublicTable, Reservation, ReservationStatus, SaveCategory,
   SaveMenuItem, SaveOffer, SaveTable, Settings, StaffUser, Table, TableDetail, TableSession, Tenant, TenantPlan, UpdateSubscription,
 } from '@shared/models';
@@ -61,6 +61,8 @@ export const PLAN_LIMITS: Record<TenantPlan, { tables: number; staff: number }> 
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const round = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+/** "yyyy-MM-dd" for a date in local time (toISOString would shift it to UTC and can land on the day before). */
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   Pending: ['Accepted', 'Preparing', 'Cancelled'],
@@ -638,17 +640,10 @@ export class MockDb {
       const c = hours.get(h) ?? { orders: 0, revenue: 0 };
       hours.set(h, { orders: c.orders + 1, revenue: c.revenue + o.total });
     }
-    // Demo history for the previous six days (the real API reads Hangfire's daily snapshots).
-    const history = [3480, 5120, 4410, 6890, 7240, 5630];
     const last7Days = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(start);
       d.setDate(d.getDate() - (6 - i));
-      const isToday = i === 6;
-      return {
-        date: d.toISOString().slice(0, 10),
-        orders: isToday ? billable.length : Math.round(history[i] / 420),
-        revenue: isToday ? revenue : history[i] * 3,
-      };
+      return i === 6 ? { date: localDay(d), orders: billable.length, revenue } : this.demoDay(d, 6 - i);
     });
     const resStart = start.toISOString();
     const resEnd = new Date(start.getTime() + 86400000).toISOString();
@@ -665,6 +660,64 @@ export class MockDb {
       ordersByHour: [...hours.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour - b.hour),
       last7Days,
     };
+  }
+
+  /** Mirrors GET /dashboard/sales: past days from demo snapshots, today counted live. */
+  salesRange(days: number): SalesRange {
+    if (!Number.isInteger(days) || days < 1 || days > 90) {
+      throw new MockProblem(400, 'Days must be between 1 and 90.', 'Validation', { days: ['Days must be between 1 and 90.'] });
+    }
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const today = this.state.orders.filter((o) => Date.parse(o.placedAt) >= start.getTime() && o.status !== 'Cancelled');
+    const dayAt = (ago: number) => {
+      const d = new Date(start);
+      d.setDate(d.getDate() - ago);
+      return d;
+    };
+    const daily = Array.from({ length: days }, (_, i) => {
+      const ago = days - 1 - i;
+      return ago === 0
+        ? { date: localDay(start), orders: today.length, revenue: round(today.reduce((s, o) => s + o.total, 0)) }
+        : this.demoDay(dayAt(ago), ago);
+    });
+    const previous = Array.from({ length: days }, (_, i) => this.demoDay(dayAt(days + i), days + i));
+    const revenue = round(daily.reduce((s, p) => s + p.revenue, 0));
+    const orders = daily.reduce((s, p) => s + p.orders, 0);
+    // Today's real sellers, topped up with the demo menu's usual favourites for the earlier days.
+    const counts = new Map<string, { quantity: number; revenue: number }>();
+    for (const i of today.flatMap((o) => o.items)) {
+      const c = counts.get(i.name) ?? { quantity: 0, revenue: 0 };
+      counts.set(i.name, { quantity: c.quantity + i.quantity, revenue: c.revenue + i.lineTotal });
+    }
+    const favourites = this.state.items.filter((i) => i.isAvailable).slice(0, 5);
+    favourites.forEach((item, rank) => {
+      const quantity = (days - 1) * (9 - rank * 2);
+      if (quantity <= 0) return;
+      const c = counts.get(item.name) ?? { quantity: 0, revenue: 0 };
+      counts.set(item.name, { quantity: c.quantity + quantity, revenue: round(c.revenue + quantity * item.price) });
+    });
+    return {
+      days,
+      from: daily[0].date,
+      to: localDay(start),
+      revenue,
+      orders,
+      averageTicket: orders ? round(revenue / orders) : 0,
+      previousRevenue: round(previous.reduce((s, p) => s + p.revenue, 0)),
+      previousOrders: previous.reduce((s, p) => s + p.orders, 0),
+      daily,
+      topItems: [...counts.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue).slice(0, 5),
+    };
+  }
+
+  /** Demo takings for a past day (the real API reads Hangfire's nightly snapshots). Stable for a given date. */
+  private demoDay(date: Date, daysAgo: number) {
+    const recent = [5630, 7240, 6890, 4410, 5120, 3480]; // yesterday first, as the dashboard has always shown
+    const seed = date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate();
+    const weekend = date.getDay() === 0 || date.getDay() === 6 ? 1.35 : 1;
+    const base = daysAgo >= 1 && daysAgo <= 6 ? recent[daysAgo - 1] : Math.round((3200 + ((seed * 7919) % 3600)) * weekend);
+    return { date: localDay(date), orders: Math.round(base / 420), revenue: base * 3 };
   }
 
   // ---------------- helpers ----------------
