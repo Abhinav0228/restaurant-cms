@@ -1,10 +1,12 @@
 using RestaurantCms.Application.Common;
+using RestaurantCms.Application.Features.Dashboard;
 using RestaurantCms.Application.Features.Menu;
 using RestaurantCms.Application.Features.Orders;
 using RestaurantCms.Application.Features.Platform;
 using RestaurantCms.Application.Features.Tables;
 using RestaurantCms.Domain;
 using RestaurantCms.Domain.Common;
+using RestaurantCms.Domain.Reporting;
 using RestaurantCms.Domain.Tenancy;
 
 namespace RestaurantCms.Application.Tests;
@@ -182,5 +184,58 @@ public class OnboardingTests
         var result = await host.Send(new CreateTenant.Command("ember-oak", "Copycat", TenantPlan.Starter, "a@b.in", "A", "Str0ng!pass"));
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorType.Conflict, result.Error!.Type);
+    }
+}
+
+public class SalesRangeTests
+{
+    private static readonly DateOnly Today = new(2026, 11, 9); // TestHost's clock, in the restaurant's time zone
+
+    [Fact]
+    public async Task Sums_the_range_from_snapshots_and_compares_it_with_the_days_before()
+    {
+        var host = new TestHost();
+        host.Snapshots.Add(DailySalesSnapshot.Create(Today.AddDays(-1), 10, 1, 5000, [new TopSeller("Dal makhani", 6, 1800)]));
+        host.Snapshots.Add(DailySalesSnapshot.Create(Today.AddDays(-6), 4, 0, 2000, [new TopSeller("Naan", 9, 540), new TopSeller("Dal makhani", 2, 600)]));
+        host.Snapshots.Add(DailySalesSnapshot.Create(Today.AddDays(-7), 8, 0, 3000, [new TopSeller("Old favourite", 50, 9000)]));
+        host.Snapshots.Add(DailySalesSnapshot.Create(Today.AddDays(-13), 2, 0, 1000, []));
+        host.Snapshots.Add(DailySalesSnapshot.Create(Today.AddDays(-14), 99, 0, 99999, []));
+
+        var range = (await host.Ask(new GetSalesRange.Query(7))).Value;
+
+        Assert.Equal(Today.AddDays(-6), range.From);
+        Assert.Equal(Today, range.To);
+        Assert.Equal(7, range.Daily.Count);
+        Assert.Equal(7000m, range.Revenue);
+        Assert.Equal(14, range.Orders);
+        Assert.Equal(500m, range.AverageTicket);
+        Assert.Equal(4000m, range.PreviousRevenue);
+        Assert.Equal(10, range.PreviousOrders);
+        Assert.Equal(["Naan", "Dal makhani"], range.TopItems.Select(t => t.Name));
+        Assert.Equal(8, range.TopItems[1].Quantity);
+    }
+
+    [Fact]
+    public async Task A_one_day_range_is_just_today()
+    {
+        var host = new TestHost();
+        host.Snapshots.Add(DailySalesSnapshot.Create(Today.AddDays(-1), 10, 0, 5000, []));
+
+        var range = (await host.Ask(new GetSalesRange.Query(1))).Value;
+
+        Assert.Equal(Today, range.From);
+        Assert.Equal(0m, range.Revenue);
+        Assert.Equal(5000m, range.PreviousRevenue);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(GetSalesRange.MaxDays + 1)]
+    public async Task Rejects_ranges_outside_one_to_ninety_days(int days)
+    {
+        var result = await new TestHost().Ask(new GetSalesRange.Query(days));
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Validation, result.Error!.Type);
+        Assert.Contains("days", result.Error.Fields!.Keys);
     }
 }

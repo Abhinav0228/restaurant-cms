@@ -13,3 +13,29 @@ time { grid-area: t; font-size: var(--t-lg); font-weight: 720; }
 .acts { grid-area: a; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .sel { min-height: 32px; padding: 4px 8px; width: auto; font-size: var(--t-sm); }
 .attn time { text-decoration: underline 3px var(--accent); text-underline-offset: 4px; }
+
+/* week grid: days across, service hours down */
+.week-wrap { overflow-x: auto; border-top: 1.5px solid var(--ink); }
+.week { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; }
+.week th, .week td { border-bottom: 1.5px dashed var(--line); vertical-align: top; padding: 4px; }
+.week thead th { border-bottom: 1.5px solid var(--line-strong); padding: 0; }
+.week th:first-child { width: 64px; }
+.week td + td, .week th + th { border-left: 1.5px solid var(--line); }
+.week .is-today { background: var(--accent-soft); }
+.hour { font-size: var(--t-xs); color: var(--ink-3); font-weight: 600; text-align: right; padding-right: 10px !important; }
+.day-btn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; width: 100%; padding: 10px 8px; gap: 1px; text-align: left; }
+.day-btn:hover strong, .day-btn:focus-visible strong { text-decoration: underline 2px; text-underline-offset: 3px; }
+.day-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wd { font-size: var(--t-xs); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+.day-btn strong { font-size: var(--t-lg); font-weight: 720; }
+.covers { font-size: var(--t-xs); color: var(--ink-2); }
+.meter { height: 3px; border-radius: 3px; background: var(--line); margin-top: 4px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--ink); }
+.slot { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 4px; align-items: baseline;
+  width: 100%; margin-bottom: 4px; padding: 4px 6px; border-radius: 6px; background: var(--paper); border: 1.5px solid var(--line); font-size: var(--t-xs); }
+.slot strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 620; }
+.slot:hover { border-color: var(--line-strong); }
+.slot:focus-visible { outline: 2px solid var(--accent); }
+.slot.attn { border-color: var(--accent); }
+.slot.past { opacity: .55; }
+.slot.gone { text-decoration: line-through; }

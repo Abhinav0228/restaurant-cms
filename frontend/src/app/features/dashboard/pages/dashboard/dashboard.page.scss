@@ -20,3 +20,21 @@ h2 { font-size: var(--t-lg); margin-bottom: 14px; }
 .top { list-style: none; padding: 0; margin: 0; counter-reset: top; }
 .top li { display: grid; grid-template-columns: 1fr auto 90px; gap: 12px; padding: 10px 0; border-bottom: 1.5px dashed var(--line); text-align: right; }
 .top li span:first-child { text-align: left; font-weight: 560; }
+.top-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.top-row .hello { margin: 0; }
+.trend { margin: 12px 0 0; color: var(--ink-2); font-weight: 560; }
+.trend.up span { color: var(--ink); }
+.trend.down span { color: var(--accent); }
+.bars.dense { gap: 3px; }
+.bars.dense .bar { border-radius: 4px 4px 1px 1px; }
+.bars.dense .bar-col { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.bars.dense .bar-lbl { white-space: nowrap; font-size: 0.7rem; justify-self: end; }
+.arrivals { list-style: none; padding: 0; margin: 0; }
+.arrivals li { display: grid; grid-template-columns: 76px 1fr auto auto; gap: 4px 14px; align-items: center; padding: 12px 0; border-bottom: 1.5px dashed var(--line); }
+.arrivals time { font-weight: 720; }
+.arrivals .who { display: grid; min-width: 0; }
+.arrivals .note { font-size: var(--t-sm); font-style: italic; color: var(--ink-2); }
+.arrivals .when { display: grid; justify-items: end; gap: 2px; font-size: var(--t-sm); color: var(--ink-2); }
+.arrivals .soon .when .num { color: var(--ink); font-weight: 680; }
+.arrivals .soon time { text-decoration: underline 3px var(--accent); text-underline-offset: 4px; }
+.arrivals .overdue .when .num { color: var(--accent); font-weight: 720; }

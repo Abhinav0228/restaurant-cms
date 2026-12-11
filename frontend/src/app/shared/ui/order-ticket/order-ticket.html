@@ -1,4 +1,7 @@
 <article class="ticket" [class.attn]="needsAction()" [class.done]="!isActive()" [attr.aria-label]="'Order ' + order().number">
+  @if (timer().state !== 'none') {
+    <div class="clock" [class]="'clock c-' + timer().state" aria-hidden="true"><i [style.width.%]="timer().progress * 100"></i></div>
+  }
   <header>
     <div class="id">
       <strong class="num">#{{ order().number }}</strong>
@@ -24,7 +27,16 @@
   @if (order().notes) { <p class="order-note">{{ order().notes }}</p> }
   @if (order().cancelReason) { <p class="order-note">Cancelled: {{ order().cancelReason }}</p> }
   <footer>
-    <span class="muted num"><app-icon name="clock" [size]="14" /> {{ order().placedAt | elapsed: now() }}</span>
+    @if (timer(); as t) {
+      @if (t.state !== 'none') {
+        <span [class]="'timer num t-' + t.state" [attr.title]="t.label + ' ' + t.minutes + ' of ' + t.target + ' min'"
+          [attr.aria-label]="t.label + ' ' + t.minutes + ' min, ' + t.target + ' min allowed' + (t.state === 'late' ? ', overdue' : '')">
+          <app-icon name="clock" [size]="14" /> {{ t.minutes }} / {{ t.target }} min
+        </span>
+      } @else {
+        <span class="muted num"><app-icon name="clock" [size]="14" /> {{ order().placedAt | elapsed: now() }}</span>
+      }
+    }
     @if (showPrices()) { <strong class="num">{{ order().total | money: currency() }}</strong> }
   </footer>
   @if (actions() && isActive()) {

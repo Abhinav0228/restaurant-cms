@@ -7,12 +7,13 @@ import { Reservation, ReservationStatus, Table } from '@shared/models';
 import { Realtime } from '@core/realtime/realtime.service';
 import { Toasts } from '@core/ui/toasts';
 import { Icon } from '@shared/ui/icon/icon';
+import { buildWeek, holdsTable, weekDates, weekRange } from '@features/reservations/utils/week';
 
 const STATUS: Record<ReservationStatus, string> = {
   Requested: 'Waiting for reply', Confirmed: 'Confirmed', Seated: 'Seated', Completed: 'Done', Cancelled: 'Cancelled', NoShow: 'No-show',
 };
 
-/** Bookings by day. Confirming schedules the reminder job; no-shows are released automatically 20 minutes after. */
+/** Bookings by day, or a week at a glance. Confirming schedules the reminder job; no-shows are released automatically 20 minutes after. */
 @Component({
   selector: 'app-reservations',
   imports: [FormsModule, Icon],
@@ -25,17 +26,25 @@ export class ReservationsPage {
   private readonly tablesApi = inject(TablesApi);
   private readonly toasts = inject(Toasts);
   protected readonly day = signal(toDateInput(new Date()));
+  /** Day list for running service, week grid for planning ahead. */
+  protected readonly view = signal<'day' | 'week'>('day');
   protected readonly list = signal<Reservation[]>([]);
+  protected readonly today = toDateInput(new Date());
+  protected readonly week = computed(() => buildWeek(this.list(), this.day()));
   private readonly tables = signal<Table[]>([]);
   protected readonly adding = signal(false);
   protected readonly error = signal<string | null>(null);
   protected tablePick: Record<string, string | undefined> = {};
   protected form = { guestName: '', phone: '', date: toDateInput(new Date()), time: '20:00', partySize: 2, notes: '' };
 
-  protected readonly covers = computed(() => this.list().filter((r) => !['Cancelled', 'NoShow'].includes(r.status)).reduce((s, r) => s + r.partySize, 0));
+  protected readonly covers = computed(() => this.list().filter(holdsTable).reduce((s, r) => s + r.partySize, 0));
   protected readonly dayLabel = computed(() => {
-    const today = toDateInput(new Date());
-    if (this.day() === today) return 'Today';
+    if (this.view() === 'week') {
+      const [mon, , , , , , sun] = weekDates(this.day());
+      const fmt = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' });
+      return mon <= this.today && this.today <= sun ? 'This week' : `${fmt(mon)} to ${fmt(sun)}`;
+    }
+    if (this.day() === this.today) return 'Today';
     return new Date(this.day() + 'T12:00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
   });
 
@@ -55,18 +64,48 @@ export class ReservationsPage {
     void this.load();
   }
 
-  protected shift(days: number) {
+  /** Steps a day at a time in the day view and a week at a time in the week view. */
+  protected shift(step: number) {
     const d = new Date(this.day() + 'T12:00:00');
-    d.setDate(d.getDate() + days);
+    d.setDate(d.getDate() + step * (this.view() === 'week' ? 7 : 1));
     this.setDay(toDateInput(d));
   }
 
+  protected setView(v: 'day' | 'week') {
+    if (this.view() === v) return;
+    this.view.set(v);
+    void this.load();
+  }
+
+  /** From the week grid: open one day's list to confirm, seat or cancel. */
+  protected openDay(date: string) {
+    this.view.set('day');
+    this.setDay(date);
+  }
+
+  protected weekday = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString([], { weekday: 'short' });
+  protected dayNum = (d: string) => new Date(d + 'T12:00:00').getDate();
+  protected hourLabel = (h: number) => {
+    const d = new Date();
+    d.setHours(h, 0, 0, 0);
+    return d.toLocaleTimeString([], { hour: 'numeric' });
+  };
+  protected coverPct = (covers: number) => (this.week().maxCovers ? (covers / this.week().maxCovers) * 100 : 0);
+
   private async load() {
-    const start = new Date(this.day() + 'T00:00:00');
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
+    let from: string;
+    let to: string;
+    if (this.view() === 'week') {
+      ({ from, to } = weekRange(this.day()));
+    } else {
+      const start = new Date(this.day() + 'T00:00:00');
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      from = start.toISOString();
+      to = end.toISOString();
+    }
     try {
-      this.list.set(await this.reservationsApi.list(start.toISOString(), end.toISOString()));
+      this.list.set(await this.reservationsApi.list(from, to));
     } catch (e) {
       this.toasts.error(errorMessage(e));
     }

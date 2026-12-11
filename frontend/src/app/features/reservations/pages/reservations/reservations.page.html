@@ -5,16 +5,63 @@
       <p>{{ dayLabel() }}: {{ covers() }} guests across {{ list().length }} {{ list().length === 1 ? 'booking' : 'bookings' }}.</p>
     </div>
     <div class="tools">
-      <div class="days" role="group" aria-label="Day">
-        <button class="icon-btn" (click)="shift(-1)" aria-label="Previous day"><app-icon name="back" /></button>
+      <div class="seg" role="group" aria-label="View">
+        <button [attr.aria-pressed]="view() === 'day'" (click)="setView('day')">Day</button>
+        <button [attr.aria-pressed]="view() === 'week'" (click)="setView('week')">Week</button>
+      </div>
+      <div class="days" role="group" [attr.aria-label]="view() === 'week' ? 'Week' : 'Day'">
+        <button class="icon-btn" (click)="shift(-1)" [attr.aria-label]="view() === 'week' ? 'Previous week' : 'Previous day'"><app-icon name="back" /></button>
         <input type="date" class="input" [ngModel]="day()" (ngModelChange)="setDay($event)" aria-label="Date" />
-        <button class="icon-btn" (click)="shift(1)" aria-label="Next day"><app-icon name="chevron" /></button>
+        <button class="icon-btn" (click)="shift(1)" [attr.aria-label]="view() === 'week' ? 'Next week' : 'Next day'"><app-icon name="chevron" /></button>
       </div>
       <button class="btn btn-ink" (click)="adding.set(true)"><app-icon name="plus" [size]="18" />Add booking</button>
     </div>
   </div>
 
-  @if (list().length === 0) {
+  @if (view() === 'week') {
+    @let w = week();
+    <div class="week-wrap">
+      <table class="week" [attr.aria-label]="'Bookings, ' + dayLabel()">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Time</span></th>
+            @for (d of w.days; track d.date) {
+              <th scope="col" [class.is-today]="d.date === today">
+                <button class="day-btn" (click)="openDay(d.date)" [attr.aria-label]="'Open ' + weekday(d.date) + ' ' + dayNum(d.date) + ', ' + d.covers + ' guests'">
+                  <span class="wd">{{ weekday(d.date) }}</span>
+                  <strong class="num">{{ dayNum(d.date) }}</strong>
+                  <span class="covers num">{{ d.covers }} {{ d.covers === 1 ? 'guest' : 'guests' }}</span>
+                  <span class="meter" aria-hidden="true"><i [style.width.%]="coverPct(d.covers)"></i></span>
+                </button>
+              </th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (h of w.hours; track h) {
+            <tr>
+              <th scope="row" class="hour num">{{ hourLabel(h) }}</th>
+              @for (d of w.days; track d.date) {
+                <td [class.is-today]="d.date === today">
+                  @for (r of w.at(d.date, h); track r.id) {
+                    <button class="slot" [class.attn]="r.status === 'Requested'" [class.past]="['Completed','Cancelled','NoShow'].includes(r.status)"
+                      [class.gone]="r.status === 'Cancelled' || r.status === 'NoShow'" (click)="openDay(d.date)" [attr.title]="time(r.reservedFor) + ', ' + r.guestName + ', ' + r.partySize + ' guests, ' + statusText(r.status)">
+                      <span class="num">{{ time(r.reservedFor) }}</span>
+                      <strong>{{ r.guestName }}</strong>
+                      <span class="num muted">{{ r.partySize }}</span>
+                    </button>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (list().length === 0) {
+      <p class="muted" style="margin-top:14px">No bookings this week yet.</p>
+    }
+  } @else if (list().length === 0) {
     <div class="empty"><p>No bookings for this day. Guests can book from the public site, or add a phone booking here.</p></div>
   } @else {
     <ol class="timeline">

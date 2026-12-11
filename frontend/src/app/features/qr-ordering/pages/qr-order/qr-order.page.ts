@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { QrOrderingApi } from '@features/qr-ordering/data-access/qr-ordering.api';
 import { errorMessage } from '@core/http/api-error';
@@ -7,6 +7,7 @@ import { DIETARY_TAGS, MenuItem, Order, PublicMenu, PublicTable } from '@shared/
 import { MoneyPipe } from '@shared/pipes';
 import { Toasts } from '@core/ui/toasts';
 import { formatTimeOfDay } from '@shared/utils/format';
+import { DIET_FILTERS, DietFilter, EMPTY_QUERY, MenuQuery, countLabel, filterCategories, isEmptyQuery, toggleDiet } from '@shared/utils/menu-filter';
 import { Cart, optionNames, unitPrice } from '@shared/cart/cart';
 import { Icon } from '@shared/ui/icon/icon';
 import { ItemChoice, ItemOptions } from '@shared/ui/item-options/item-options';
@@ -40,6 +41,12 @@ export class QrOrderPage implements OnDestroy {
   protected readonly busy = signal(false);
   protected readonly activeCat = signal<string | null>(null);
   protected readonly cart = new Cart();
+  protected readonly dietFilters = DIET_FILTERS;
+  protected readonly query = signal<MenuQuery>(EMPTY_QUERY);
+  protected readonly searching = computed(() => !isEmptyQuery(this.query()));
+  /** The menu narrowed by the guest's search; categories with no matches are hidden. */
+  protected readonly categories = computed(() => filterCategories(this.menu()?.categories ?? [], this.query()));
+  protected readonly resultLabel = computed(() => countLabel(this.categories()));
   protected name = '';
   protected notes = '';
   private poll: ReturnType<typeof setInterval> | undefined;
@@ -110,6 +117,22 @@ export class QrOrderPage implements OnDestroy {
     ev.preventDefault();
     this.activeCat.set(id);
     document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  protected setText(text: string) {
+    this.query.update((q) => ({ ...q, text }));
+  }
+
+  protected toggleDiet(diet: DietFilter) {
+    this.query.update((q) => toggleDiet(q, diet));
+  }
+
+  protected isOn(diet: DietFilter) {
+    return this.query().diets.includes(diet);
+  }
+
+  protected clearSearch() {
+    this.query.set(EMPTY_QUERY);
   }
 
   protected guestStatus(o: Order) {
